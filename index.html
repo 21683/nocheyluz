@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>NocheYLuz - Buscador de Hitos</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0b0f19">
+  
+  <!-- Estilos del Mapa 3D (MapLibre) -->
+  <link href="https://unpkg.com" rel="stylesheet" />
+  
+  <!-- Nuestros archivos CSS modulares -->
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/map.css">
+  <link rel="stylesheet" href="css/panels.css">
+</head>
+<body>
+
+  <!-- PANTALLA 1: MAPA 3D PRINCIPAL -->
+  <main id="screen-map" class="screen active">
+    <div id="map"></div>
+
+    <!-- Barra superior minimalista -->
+    <header class="top-bar">
+      <div class="brand">🌙 Noche<span>YLuz</span></div>
+      <div class="top-actions">
+        <button id="btn-gps" class="icon-btn" title="Mi ubicación">📍</button>
+        <button id="btn-3d" class="icon-btn active" title="Alternar 2D/3D">3D</button>
+      </div>
+    </header>
+
+    <!-- Panel inferior de búsqueda -->
+    <section class="search-dock">
+      <div class="radius-control">
+        <label for="radius-slider">Radio: <strong id="radius-value">15</strong> km</label>
+        <input type="range" id="radius-slider" min="1" max="100" value="15">
+      </div>
+      
+      <div class="dock-buttons">
+        <button id="btn-search" class="btn-primary">🔍 Buscar Hitos</button>
+        <button id="btn-results" class="btn-secondary hidden">
+          📋 Resultados (<span id="results-count">0</span>)
+        </button>
+      </div>
+      <p id="status-msg" class="status-text">Toca el mapa para poner el pin de inicio</p>
+    </section>
+  </main>
+
+  <!-- PANTALLA 2: CAJA DE RESULTADOS -->
+  <section id="screen-results" class="screen hidden">
+    <header class="panel-header">
+      <button id="btn-back-to-map" class="btn-back">← Mapa</button>
+      <h2>Hitos Encontrados</h2>
+      <span id="results-badge" class="badge">0</span>
+    </header>
+    
+    <div class="filter-bar">
+      <button class="filter-chip active" data-filter="all">Todos</button>
+      <button class="filter-chip" data-filter="abandoned">Ruinas / Abandonados</button>
+      <button class="filter-chip" data-filter="historic">Monumentos / Iglesias</button>
+    </div>
+
+    <div id="results-list" class="results-container">
+      <!-- Aquí se cargan los hitos dinámicamente -->
+    </div>
+  </section>
+
+  <!-- PANTALLA 3: FICHA DETALLADA DEL HITO -->
+  <section id="screen-detail" class="screen hidden">
+    <header class="panel-header">
+      <button id="btn-back-to-results" class="btn-back">← Resultados</button>
+      <button id="btn-detail-to-map" class="btn-back-alt">Mapa</button>
+    </header>
+
+    <article id="detail-content" class="detail-container">
+      <!-- Aquí se cargan fotos, datos, astros y ruta del hito -->
+    </article>
+  </section>
+
+  <!-- Librerías externas gratuitas (Mapa 3D y Cálculo Solar/Lunar) -->
+  <script src="https://unpkg.com"></script>
+  <script src="https://unpkg.com"></script>
+
+  <!-- Nuestros archivos JavaScript modulares -->
+  <script src="js/config.js"></script>
+  <script src="js/astro.js"></script>
+  <script src="js/media.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
