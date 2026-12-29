@@ -2,9 +2,9 @@ const Search = {
   async findHitos(lat, lon, radiusKm) {
     const radiusMeters = radiusKm * 1000;
 
-    // 1. Consulta afinada a OpenStreetMap (haciendas, cortijos, monasterios, ruinas y monumentos)
+    // 1. Consulta profunda a OpenStreetMap (por etiquetas Y por nombres típicos españoles/andaluces)
     const query = `
-      [out:json][timeout:25];
+      [out:json][timeout:30];
       (
         nwr["abandoned"="yes"](around:${radiusMeters},${lat},${lon});
         nwr["disused"="yes"](around:${radiusMeters},${lat},${lon});
@@ -12,11 +12,10 @@ const Search = {
         nwr["abandoned:building"](around:${radiusMeters},${lat},${lon});
         nwr["ruins:building"](around:${radiusMeters},${lat},${lon});
         nwr["building"="ruins"](around:${radiusMeters},${lat},${lon});
-        nwr["historic"~"ruins|castle|monastery|church|chapel|fort|manor|farm|archaeological_site|aqueduct|bridge|wayside_cross"](around:${radiusMeters},${lat},${lon});
-        nwr["historic"="tower"]["tower:type"!~"lighting|communication|power"](around:${radiusMeters},${lat},${lon});
+        nwr["historic"](around:${radiusMeters},${lat},${lon});
         nwr["amenity"~"place_of_worship|monastery"](around:${radiusMeters},${lat},${lon});
-        nwr["man_made"~"windmill|watermill|lighthouse"](around:${radiusMeters},${lat},${lon});
-        nwr["building"~"church|chapel|cathedral|monastery|castle|farm"](around:${radiusMeters},${lat},${lon});
+        nwr["man_made"~"windmill|watermill|lighthouse|chimney|mineshaft|adit"](around:${radiusMeters},${lat},${lon});
+        nwr["name"~"Castillo|Monasterio|Hacienda|Cortijo|Ermita|Convento|Torre|Atalaya|Ruina|Molino|Bodega|Fábrica|Acueducto|Santuario|Necrópolis|Dolmen|Alhonoz|Frailes",i](around:${radiusMeters},${lat},${lon});
       );
       out center;
     `;
@@ -26,23 +25,47 @@ const Search = {
       body: 'data=' + encodeURIComponent(query)
     }).then(r => r.json()).catch(() => ({ elements: [] }));
 
-    // 2. Consulta paralela a Wikipedia Geolocalizada (máximo 10 km por límite de API, en varios puntos si el radio es mayor)
-    const wikiPromise = this.fetchWikiPlaces(lat, lon, Math.min(radiusMeters, 10000));
+    // 2. Consulta paralela a Wikidata (cubre el radio completo sin límite de 10 km y saca monumentos, castillos y ruinas catalogadas)
+    const wikidataPromise = this.fetchWikidataPlaces(lat, lon, radiusKm);
 
-    const [osmData, wikiPlaces] = await Promise.all([osmPromise, wikiPromise]);
+    const [osmData, wikiPlaces] = await Promise.all([osmPromise, wikidataPromise]);
 
     return this.processResults(osmData.elements || [], wikiPlaces, lat, lon);
   },
 
-  async fetchWikiPlaces(lat, lon, radiusMeters) {
+  async fetchWikidataPlaces(lat, lon, radiusKm) {
     try {
       const p = 'https:/' + '/';
-      const wikiApi = p + 'es.wiki' + 'pedia.org/w/api.php';
-      const url = `${wikiApi}?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=${radiusMeters}&gslimit=50&format=json&origin=*`;
-      const res = await fetch(url);
+      const endpoint = p + 'query.wikidata' + '.org/sparql';
+      const sparql = `
+        SELECT DISTINCT ?place ?placeLabel ?location WHERE {
+          SERVICE wikibase:around {
+            ?place wdt:P625 ?location .
+            bd:serviceParam wikibase:center "Point(${lon} ${lat})"^^geo:wktLiteral .
+            bd:serviceParam wikibase:radius "${radiusKm}" .
+          }
+          ?place wdt:P31/wdt:P279* ?type .
+          VALUES ?type {
+            wd:Q23413 wd:Q44613 wd:Q16970 wd:Q108325 wd:Q839954 wd:Q109607 wd:Q3947 wd:Q1302299 wd:Q12280 wd:Q35112127 wd:Q570116
+          }
+          SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en". }
+        }
+        LIMIT 80
+      `;
+      const url = `${endpoint}?format=json&query=${encodeURIComponent(sparql)}`;
+      const res = await fetch(url, { headers: { 'Accept': 'application/sparql-results+json' } });
       const data = await res.json();
-      return (data.query && data.query.geosearch) ? data.query.geosearch : [];
-    } catch {
+
+      return (data.results && data.results.bindings) ? data.results.bindings.map(b => {
+        const coords = b.location.value.replace('Point(', '').replace(')', '').split(' ');
+        return {
+          name: b.placeLabel.value,
+          lon: parseFloat(coords[0]),
+          lat: parseFloat(coords[1])
+        };
+      }) : [];
+    } catch (e) {
+      console.warn('Error Wikidata:', e);
       return [];
     }
   },
@@ -50,17 +73,20 @@ const Search = {
   processResults(osmElements, wikiPlaces, originLat, originLon) {
     const uniqueMap = new Map();
 
-    // Procesar resultados de OpenStreetMap
+    // Procesar OpenStreetMap
     osmElements.forEach(el => {
       const hLat = el.lat || (el.center && el.center.lat);
       const hLon = el.lon || (el.center && el.center.lon);
       if (!hLat || !hLon) return;
 
       const tags = el.tags || {};
-      // Filtrar cualquier resto de torretas de luz o antenas
-      if (tags['tower:type'] === 'lighting' || tags['tower:type'] === 'communication' || tags.power) return;
+      // Excluir ruido urbano (torretas eléctricas, antenas, farolas, paradas de bus)
+      if (tags.power || tags['tower:type'] === 'lighting' || tags['tower:type'] === 'communication' || tags.highway === 'bus_stop') return;
 
       const name = tags.name || tags['name:es'] || this.guessName(tags);
+      // Descartar nodos sin nombre que sean solo placas conmemorativas o cruces urbanas pequeñas
+      if (name === 'Hito catalogado' && !tags.abandoned && !tags.ruins) return;
+
       const category = this.classify(tags, name);
       const distance = this.calcDistanceKm(originLat, originLon, hLat, hLon);
 
@@ -80,23 +106,24 @@ const Search = {
       }
     });
 
-    // Añadir hitos catalogados en Wikipedia (haciendas, monasterios, yacimientos, etc.)
+    // Procesar Wikidata (Castillo de Alhonoz, monasterios, yacimientos, etc.)
     wikiPlaces.forEach(wp => {
+      if (!wp.name || wp.name.startsWith('Q')) return;
       const distance = this.calcDistanceKm(originLat, originLon, wp.lat, wp.lon);
-      const cat = this.classify({}, wp.title);
-      const key = `${wp.title.toLowerCase()}-${wp.lat.toFixed(3)}-${wp.lon.toFixed(3)}`;
+      const cat = this.classify({}, wp.name);
+      const key = `${wp.name.toLowerCase()}-${wp.lat.toFixed(3)}-${wp.lon.toFixed(3)}`;
 
       if (!uniqueMap.has(key)) {
         uniqueMap.set(key, {
-          id: 'wiki-' + wp.pageid,
-          name: wp.title,
+          id: 'wd-' + Math.random().toString(36).substr(2, 6),
+          name: wp.name,
           lat: wp.lat,
           lon: wp.lon,
           distance: distance,
           category: cat.type,
           label: cat.label,
-          access: 'Consultar acceso en ruta',
-          description: 'Hito histórico/geográfico catalogado en Wikipedia.'
+          access: 'Consultar ruta de acceso',
+          description: 'Patrimonio / Hito catalogado en Wikidata.'
         });
       }
     });
@@ -110,27 +137,26 @@ const Search = {
       tags.abandoned === 'yes' || tags.disused === 'yes' || tags.ruins === 'yes' ||
       tags['abandoned:building'] || tags['ruins:building'] || tags.building === 'ruins' ||
       tags.historic === 'ruins' || lowName.includes('ruina') || lowName.includes('abandonad') ||
-      lowName.includes('hacienda') || lowName.includes('cortijo')
+      lowName.includes('hacienda') || lowName.includes('cortijo') || lowName.includes('fábrica') || lowName.includes('molino')
     ) {
-      return { type: 'abandoned', label: '🏚️ Ruina / Hacienda / Abandonado' };
+      return { type: 'abandoned', label: '🏚️ Ruina / Hacienda / Cortijo' };
     }
-    if (tags.historic === 'castle' || tags.historic === 'fort' || lowName.includes('castillo') || lowName.includes('alcázar') || lowName.includes('torre')) {
+    if (tags.historic === 'castle' || tags.historic === 'fort' || lowName.includes('castillo') || lowName.includes('alcázar') || lowName.includes('torre') || lowName.includes('atalaya')) {
       return { type: 'historic', label: '🏰 Castillo / Fortaleza' };
     }
     if (
       tags.amenity === 'place_of_worship' || tags.historic === 'church' || tags.historic === 'chapel' ||
       tags.historic === 'monastery' || lowName.includes('iglesia') || lowName.includes('ermita') ||
-      lowName.includes('monasterio') || lowName.includes('convento')
+      lowName.includes('monasterio') || lowName.includes('convento') || lowName.includes('frailes')
     ) {
       return { type: 'historic', label: '⛪ Iglesia / Ermita / Monasterio' };
     }
-    return { type: 'historic', label: '🗿 Monumento / Hito' };
+    return { type: 'historic', label: '🗿 Monumento / Yacimiento' };
   },
 
   guessName(tags) {
-    if (tags.abandoned === 'yes' || tags.ruins === 'yes' || tags['abandoned:building']) return 'Edificio / Cortijo abandonado (Sin nombre)';
-    if (tags.building === 'farm' || tags.historic === 'farm' || tags.historic === 'manor') return 'Hacienda / Cortijo rural';
-    if (tags.historic === 'chapel') return 'Ermita (Sin nombre)';
+    if (tags.abandoned === 'yes' || tags.ruins === 'yes' || tags['abandoned:building']) return 'Edificio / Ruina abandonada';
+    if (tags.historic === 'chapel') return 'Ermita';
     if (tags.historic === 'church' || tags.amenity === 'place_of_worship') return 'Iglesia / Templo';
     if (tags.historic === 'monastery') return 'Monasterio / Convento';
     if (tags.historic === 'castle') return 'Castillo / Atalaya';

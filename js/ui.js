@@ -126,7 +126,10 @@ const UI = {
     statusMsg.textContent = `Rastreando hitos en ${radius} km a la redonda...`;
 
     try {
-      this.allHitos = await Search.findHitos(MapController.currentPin.lat, MapController.currentPin.lon, radius);
+      this.allHitos = await Search.findHitos(MapController.currentPin.lat, 
+          const commHitos = Community.getInRadius(MapController.currentPin.lat, MapController.currentPin.lon, radius);
+      this.allHitos = [...commHitos, ...this.allHitos].sort((a, b) => a.distance - b.distance);
+MapController.currentPin.lon, radius);
       MapController.plotHitos(this.allHitos);
 
       document.getElementById('results-count').textContent = this.allHitos.length;
@@ -197,10 +200,14 @@ const UI = {
       </div>
     `;
 
-    // Cargar foto en segundo plano si existe en Wikimedia
-    const photoUrl = await Media.fetchPhoto(hito.name, hito.lat, hito.lon);
-    if (photoUrl) {
-      document.getElementById('photo-slot').innerHTML = `<img src="${photoUrl}" alt="${hito.name}" class="detail-photo">`;
+       // Si tiene foto subida por la comunidad, mostrarla; si no, buscar en Wikimedia
+    if (hito.customPhoto) {
+      document.getElementById('photo-slot').innerHTML = `<img src="${hito.customPhoto}" alt="${hito.name}" class="detail-photo">`;
+    } else {
+      const photoUrl = await Media.fetchPhoto(hito.name, hito.lat, hito.lon);
+      if (photoUrl) {
+        document.getElementById('photo-slot').innerHTML = `<img src="${photoUrl}" alt="${hito.name}" class="detail-photo">`;
+      }
     }
   },
 

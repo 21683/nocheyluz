@@ -112,12 +112,20 @@ const MapController = {
     this.map.easeTo({ pitch: this.is3D ? 55 : 0, duration: 500 });
     return this.is3D;
   },
+ 
+  mapMode: 0, // 0: Nocturno OSM, 1: Topográfico IGN (Cortijos/Veredas), 2: Satélite Real
   toggleSatellite() {
-    const current = this.map.getLayoutProperty('sat-tiles-layer', 'visibility');
-    const next = current === 'visible' ? 'none' : 'visible';
-    this.map.setLayoutProperty('sat-tiles-layer', 'visibility', next);
-    document.getElementById('map').classList.toggle('satellite-mode', next === 'visible');
-    return next === 'visible';
+    this.mapMode = (this.mapMode + 1) % 3;
+    const mapEl = document.getElementById('map');
+
+    this.map.setLayoutProperty('osm-tiles-layer', 'visibility', this.mapMode === 0 ? 'visible' : 'none');
+    this.map.setLayoutProperty('ign-tiles-layer', 'visibility', this.mapMode === 1 ? 'visible' : 'none');
+    this.map.setLayoutProperty('sat-tiles-layer', 'visibility', this.mapMode === 2 ? 'visible' : 'none');
+
+    mapEl.classList.toggle('satellite-mode', this.mapMode > 0);
+    const names = ['Mapa Noche', 'Topográfico IGN', 'Satélite Real'];
+    document.getElementById('status-msg').textContent = `Vista activa: ${names[this.mapMode]}`;
+    return this.mapMode > 0;
   },
 
   flyTo(lat, lon, zoom = 13) {
