@@ -4,6 +4,7 @@ const MapController = {
   hitoMarkers: [],
   currentPin: null,
   is3D: true,
+  mapMode: 0, // 0: Satélite PNOA Híbrido, 1: Topográfico IGN, 2: Mapa Noche
 
   init() {
     this.map = new maplibregl.Map({
@@ -11,15 +12,15 @@ const MapController = {
       style: CONFIG.mapStyle,
       center: CONFIG.defaultCenter,
       zoom: CONFIG.defaultZoom,
-      pitch: 50, // Inclinación 3D inicial
+      pitch: 50,
       bearing: 0
     });
 
     this.map.on('load', () => {
+      document.getElementById('map').classList.add('satellite-mode');
       this.setupRadiusLayer();
     });
 
-    // Al tocar el mapa, plantar el pin de inicio
     this.map.on('click', (e) => {
       this.setPin(e.lngLat.lat, e.lngLat.lng);
     });
@@ -88,13 +89,12 @@ const MapController = {
   },
 
   plotHitos(hitos) {
-    // Limpiar marcadores anteriores
     this.hitoMarkers.forEach(m => m.remove());
     this.hitoMarkers = [];
 
     hitos.forEach(hito => {
-      const color = hito.category === 'abandoned' ? '#ef4444' : '#3b82f6';
-      const marker = new maplibregl.Marker({ color, scale: 0.75 })
+      const color = hito.category === 'community' ? '#f59e0b' : (hito.category === 'abandoned' ? '#ef4444' : '#3b82f6');
+      const marker = new maplibregl.Marker({ color, scale: 0.78 })
         .setLngLat([hito.lon, hito.lat])
         .addTo(this.map);
 
@@ -112,24 +112,23 @@ const MapController = {
     this.map.easeTo({ pitch: this.is3D ? 55 : 0, duration: 500 });
     return this.is3D;
   },
- 
-  mapMode: 0, // 0: Nocturno OSM, 1: Topográfico IGN (Cortijos/Veredas), 2: Satélite Real
+
   toggleSatellite() {
     this.mapMode = (this.mapMode + 1) % 3;
     const mapEl = document.getElementById('map');
 
-    this.map.setLayoutProperty('osm-tiles-layer', 'visibility', this.mapMode === 0 ? 'visible' : 'none');
-    this.map.setLayoutProperty('ign-tiles-layer', 'visibility', this.mapMode === 1 ? 'visible' : 'none');
-    this.map.setLayoutProperty('sat-tiles-layer', 'visibility', this.mapMode === 2 ? 'visible' : 'none');
+    this.map.setLayoutProperty('pnoa-layer', 'visibility', this.mapMode === 0 ? 'visible' : 'none');
+    this.map.setLayoutProperty('ign-labels-layer', 'visibility', this.mapMode === 0 ? 'visible' : 'none');
+    this.map.setLayoutProperty('ign-topo-layer', 'visibility', this.mapMode === 1 ? 'visible' : 'none');
+    this.map.setLayoutProperty('osm-tiles-layer', 'visibility', this.mapMode === 2 ? 'visible' : 'none');
 
-    mapEl.classList.toggle('satellite-mode', this.mapMode > 0);
-    const names = ['Mapa Noche', 'Topográfico IGN', 'Satélite Real'];
+    mapEl.classList.toggle('satellite-mode', this.mapMode !== 2);
+    const names = ['Satélite PNOA (Máximo Detalle)', 'Topográfico IGN (Cortijos)', 'Mapa Noche'];
     document.getElementById('status-msg').textContent = `Vista activa: ${names[this.mapMode]}`;
-    return this.mapMode > 0;
+    return this.mapMode === 0;
   },
 
-  flyTo(lat, lon, zoom = 13) {
+  flyTo(lat, lon, zoom = 14) {
     this.map.flyTo({ center: [lon, lat], zoom: zoom });
   }
 };
-

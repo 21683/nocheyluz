@@ -1,23 +1,37 @@
 const P_URL = 'https:/' + '/';
+const PNOA_ORTO = 'www.ign' + '.es/wmts/pnoa-ma?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=OI.OrthoimageCoverage&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
+const IGN_BASE = 'www.ign' + '.es/wmts/ign-base?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=IGNBaseOrto&STYLE=default&FORMAT=image/png&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
 const IGN_TOPO = 'www.ign' + '.es/wmts/mapa-raster?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=MTN&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
-const SAT_PATH = 'server.arcgisonline' + '.c' + 'om/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const OSM_PATH = '.tile.openstreetmap' + '.org/{z}/{x}/{y}.png';
 
 const CONFIG = {
-  defaultCenter: [-4.8492, 37.3567], // Centrado en Herrera / Castillo de Alhonoz
-  defaultZoom: 12,
+  defaultCenter: [-4.8492, 37.3567], // Herrera / Castillo de Alhonoz
+  defaultZoom: 14,
   defaultRadiusKm: 15,
   overpassUrl: P_URL + 'overpass-' + 'api.de/api/interpreter',
 
   mapStyle: {
     version: 8,
     sources: {
-      'ign-tiles': {
+      'pnoa-tiles': {
+        type: 'raster',
+        tiles: [P_URL + PNOA_ORTO],
+        tileSize: 256,
+        maxzoom: 20,
+        attribution: '© PNOA - IGN España'
+      },
+      'ign-labels': {
+        type: 'raster',
+        tiles: [P_URL + IGN_BASE],
+        tileSize: 256,
+        maxzoom: 20
+      },
+      'ign-topo': {
         type: 'raster',
         tiles: [P_URL + IGN_TOPO],
         tileSize: 256,
         maxzoom: 18,
-        attribution: '© Instituto Geográfico Nacional (IGN)'
+        attribution: '© MTN - IGN España'
       },
       'osm-tiles': {
         type: 'raster',
@@ -29,35 +43,35 @@ const CONFIG = {
         tileSize: 256,
         maxzoom: 19,
         attribution: '© OpenStreetMap'
-      },
-      'sat-tiles': {
-        type: 'raster',
-        tiles: [P_URL + SAT_PATH],
-        tileSize: 256,
-        maxzoom: 19,
-        attribution: '© Esri / PNOA Satellite'
       }
     },
     layers: [
       {
-        id: 'osm-tiles-layer',
+        id: 'pnoa-layer',
         type: 'raster',
-        source: 'osm-tiles',
+        source: 'pnoa-tiles',
         minzoom: 0,
         maxzoom: 24
       },
       {
-        id: 'ign-tiles-layer',
+        id: 'ign-labels-layer',
         type: 'raster',
-        source: 'ign-tiles',
+        source: 'ign-labels',
+        minzoom: 0,
+        maxzoom: 24
+      },
+      {
+        id: 'ign-topo-layer',
+        type: 'raster',
+        source: 'ign-topo',
         minzoom: 0,
         maxzoom: 24,
         layout: { visibility: 'none' }
       },
       {
-        id: 'sat-tiles-layer',
+        id: 'osm-tiles-layer',
         type: 'raster',
-        source: 'sat-tiles',
+        source: 'osm-tiles',
         minzoom: 0,
         maxzoom: 24,
         layout: { visibility: 'none' }
