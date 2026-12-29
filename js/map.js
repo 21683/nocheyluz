@@ -112,6 +112,13 @@ const MapController = {
     this.map.easeTo({ pitch: this.is3D ? 55 : 0, duration: 500 });
     return this.is3D;
   },
+  toggleSatellite() {
+    const current = this.map.getLayoutProperty('sat-tiles-layer', 'visibility');
+    const next = current === 'visible' ? 'none' : 'visible';
+    this.map.setLayoutProperty('sat-tiles-layer', 'visibility', next);
+    document.getElementById('map').classList.toggle('satellite-mode', next === 'visible');
+    return next === 'visible';
+  },
 
   flyTo(lat, lon, zoom = 13) {
     this.map.flyTo({ center: [lon, lat], zoom: zoom });

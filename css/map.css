@@ -131,7 +131,73 @@ input[type="range"] {
   text-align: center;
 }
 
-/* Modo oscuro nocturno para el mapa */
+/* Modo nocturno equilibrado y nítido para el mapa */
 .maplibregl-canvas {
-  filter: invert(90%) hue-rotate(180deg) brightness(85%) contrast(115%);
+  filter: invert(88%) hue-rotate(180deg) brightness(105%) contrast(105%);
+}
+
+/* En vista satélite, colores reales sin invertir */
+.satellite-mode .maplibregl-canvas {
+  filter: brightness(92%) contrast(110%);
+}
+
+/* Buscador rápido de pueblos/lugares */
+.place-search-box {
+  position: absolute;
+  top: 66px;
+  left: 14px;
+  right: 14px;
+  background: var(--bg-panel);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px;
+  z-index: 15;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6);
+}
+
+.place-search-box.hidden {
+  display: none;
+}
+
+.place-input-row {
+  display: flex;
+  gap: 8px;
+}
+
+.place-input-row input {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--text-main);
+  font-size: 0.95rem;
+  outline: none;
+}
+
+.place-input-row input:focus {
+  border-color: var(--accent);
+}
+
+.place-suggestions {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.place-item {
+  padding: 9px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.place-item:active {
+  background: var(--accent);
+  color: #000;
 }

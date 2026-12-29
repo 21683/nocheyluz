@@ -38,6 +38,60 @@ const UI = {
       const active = MapController.toggle3D();
       btn3D.classList.toggle('active', active);
     });
+    const btnSat = document.getElementById('btn-sat');
+    if (btnSat) {
+      btnSat.addEventListener('click', () => {
+        const active = MapController.toggleSatellite();
+        btnSat.classList.toggle('active', active);
+      });
+    }
+
+    // Buscador de pueblos / lugares
+    const btnTogglePlace = document.getElementById('btn-toggle-place');
+    const placeBox = document.getElementById('place-search-box');
+    const placeInput = document.getElementById('place-input');
+    const btnGoPlace = document.getElementById('btn-go-place');
+    const suggestionsBox = document.getElementById('place-suggestions');
+
+    if (btnTogglePlace && placeBox) {
+      btnTogglePlace.addEventListener('click', () => {
+        placeBox.classList.toggle('hidden');
+        if (!placeBox.classList.contains('hidden')) placeInput.focus();
+      });
+
+      const runPlaceSearch = async () => {
+        const text = placeInput.value.trim();
+        if (!text) return;
+        suggestionsBox.innerHTML = '<div class="place-item">Buscando lugar...</div>';
+        const places = await Geocoder.searchPlace(text);
+        suggestionsBox.innerHTML = '';
+
+        if (places.length === 0) {
+          suggestionsBox.innerHTML = '<div class="place-item">No encontrado. Prueba otro nombre.</div>';
+          return;
+        }
+
+        places.forEach(pl => {
+          const item = document.createElement('div');
+          item.className = 'place-item';
+          item.textContent = pl.display_name;
+          item.addEventListener('click', () => {
+            const lat = parseFloat(pl.lat);
+            const lon = parseFloat(pl.lon);
+            MapController.flyTo(lat, lon, 13);
+            MapController.setPin(lat, lon);
+            placeBox.classList.add('hidden');
+            suggestionsBox.innerHTML = '';
+          });
+          suggestionsBox.appendChild(item);
+        });
+      };
+
+      btnGoPlace.addEventListener('click', runPlaceSearch);
+      placeInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') runPlaceSearch();
+      });
+    }
 
     // Botón Buscar Hitos
     document.getElementById('btn-search').addEventListener('click', () => this.handleSearch());
