@@ -1,5 +1,5 @@
 const P_URL = 'https:/' + '/';
-const CARTO_PATH = '.basemaps.cartocdn' + '.c' + 'om/dark_all/{z}/{x}/{y}.png';
+const OSM_PATH = '.tile.openstreetmap' + '.org/{z}/{x}/{y}.png';
 
 const CONFIG = {
   defaultCenter: [-3.7038, 40.4168],
@@ -10,26 +10,25 @@ const CONFIG = {
   mapStyle: {
     version: 8,
     sources: {
-      'osm-dark': {
+      'osm-tiles': {
         type: 'raster',
         tiles: [
-          P_URL + 'a' + CARTO_PATH,
-          P_URL + 'b' + CARTO_PATH,
-          P_URL + 'c' + CARTO_PATH
+          P_URL + 'a' + OSM_PATH,
+          P_URL + 'b' + OSM_PATH,
+          P_URL + 'c' + OSM_PATH
         ],
         tileSize: 256,
-        attribution: '© OpenStreetMap © CARTO'
+        attribution: '© OpenStreetMap contributors'
       }
     },
     layers: [
       {
-        id: 'osm-dark-layer',
+        id: 'osm-tiles-layer',
         type: 'raster',
-        source: 'osm-dark',
+        source: 'osm-tiles',
         minzoom: 0,
         maxzoom: 19
       }
     ]
   }
 };
-

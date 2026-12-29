@@ -131,3 +131,7 @@ input[type="range"] {
   text-align: center;
 }
 
+/* Modo oscuro nocturno para el mapa */
+.maplibregl-canvas {
+  filter: invert(90%) hue-rotate(180deg) brightness(85%) contrast(115%);
+}

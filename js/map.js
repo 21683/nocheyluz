@@ -117,3 +117,4 @@ const MapController = {
     this.map.flyTo({ center: [lon, lat], zoom: zoom });
   }
 };
+
