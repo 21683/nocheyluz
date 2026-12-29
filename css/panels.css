@@ -177,4 +177,72 @@
   font-weight: 700;
   margin-top: 10px;
 }
+/* Botón SOS discreto y pantalla de emergencia */
+.sos-trigger-btn {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#screen-sos {
+  background: var(--bg-dark);
+  display: flex;
+  flex-direction: column;
+  z-index: 30;
+}
+
+.sos-hold-button {
+  position: relative;
+  width: 100%;
+  padding: 24px 16px;
+  background: #7f1d1d;
+  color: #fff;
+  border: 2px solid #ef4444;
+  border-radius: var(--radius);
+  font-size: 1.05rem;
+  font-weight: 800;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+  margin-top: 14px;
+}
+
+.sos-hold-button::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: rgba(239, 68, 68, 0.55);
+  transition: width 0.1s linear;
+}
+
+.sos-hold-button.holding::after {
+  width: 100%;
+  transition: width 3s linear;
+}
+
+.sos-action-btn {
+  display: block;
+  width: 100%;
+  text-align: center;
+  padding: 15px;
+  border-radius: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  margin-top: 12px;
+  font-size: 0.95rem;
+}
+
+.sos-wa { background: #16a34a; color: #fff; }
+.sos-sms { background: #2563eb; color: #fff; }
+.sos-112 { background: #dc2626; color: #fff; }
 

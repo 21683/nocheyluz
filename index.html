@@ -22,11 +22,15 @@
 </head>
 <body>
 
+  <!-- PANTALLA 1: MAPA 3D PRINCIPAL -->
   <main id="screen-map" class="screen active">
     <div id="map"></div>
 
     <header class="top-bar">
-      <div class="brand">🌙 Noche<span>YLuz</span></div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <div class="brand">🌙 Noche<span>YLuz</span></div>
+        <button id="btn-open-sos" class="sos-trigger-btn" title="Emergencia GPS">SOS</button>
+      </div>
       <div class="top-actions">
         <button id="btn-gps" class="icon-btn" title="Mi ubicación">📍</button>
         <button id="btn-3d" class="icon-btn active" title="Alternar 2D/3D">3D</button>
@@ -49,6 +53,7 @@
     </section>
   </main>
 
+  <!-- PANTALLA 2: CAJA DE RESULTADOS -->
   <section id="screen-results" class="screen hidden">
     <header class="panel-header">
       <button id="btn-back-to-map" class="btn-back">← Mapa</button>
@@ -65,6 +70,7 @@
     <div id="results-list" class="results-container"></div>
   </section>
 
+  <!-- PANTALLA 3: FICHA DETALLADA DEL HITO -->
   <section id="screen-detail" class="screen hidden">
     <header class="panel-header">
       <button id="btn-back-to-results" class="btn-back">← Resultados</button>
@@ -72,6 +78,33 @@
     </header>
 
     <article id="detail-content" class="detail-container"></article>
+  </section>
+
+  <!-- PANTALLA 4: EMERGENCIA SOS (ANTI-ACCIDENTES) -->
+  <section id="screen-sos" class="screen hidden">
+    <header class="panel-header">
+      <button id="btn-close-sos" class="btn-back">← Volver al Mapa</button>
+      <h2 style="color:#fca5a5;">Baliza de Emergencia</h2>
+      <span>🛡️</span>
+    </header>
+
+    <div class="detail-container">
+      <div id="sos-lock-box" class="info-box">
+        <h4>Seguro Anti-Pulsación Accidental</h4>
+        <p class="hito-meta">Para activar el GPS de emergencia y preparar los avisos, mantén pulsado el botón inferior durante <strong>3 segundos</strong>.</p>
+        <button id="sos-hold-btn" class="sos-hold-button">MANTENER PULSADO 3 SEGUNDOS</button>
+      </div>
+
+      <div id="sos-actions-box" class="info-box hidden">
+        <h4>🛰️ Coordenadas GPS Puras (Funciona sin red)</h4>
+        <div id="sos-coords-text" style="font-size:1.15rem; margin:10px 0; line-height:1.5;"></div>
+        <p class="hito-meta">Si no tienes cobertura de datos, dicta estos números por teléfono o walkie.</p>
+
+        <a id="sos-whatsapp" href="#" target="_blank" class="sos-action-btn sos-wa">📲 Enviar ubicación por WhatsApp</a>
+        <a id="sos-sms" href="#" class="sos-action-btn sos-sms">✉️ Enviar SMS (Solo 1 raya de señal)</a>
+        <a href="tel:112" class="sos-action-btn sos-112">📞 Llamar al 112 (Cualquier red disponible)</a>
+      </div>
+    </div>
   </section>
 
   <script>
@@ -97,7 +130,9 @@
         await loadScript('js/search.js');
         await loadScript('js/map.js');
         await loadScript('js/ui.js');
+        await loadScript('js/sos.js');
         UI.init();
+        SOS.init();
       } catch (e) {
         document.getElementById('status-msg').textContent = 'Error cargando motor: ' + e.message;
       }
@@ -105,5 +140,4 @@
   </script>
 </body>
 </html>
-
 
