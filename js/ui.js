@@ -26,7 +26,7 @@ const UI = {
         (pos) => {
           const { latitude, longitude } = pos.coords;
           MapController.setPin(latitude, longitude);
-          MapController.flyTo(latitude, longitude, 11);
+          MapController.flyTo(latitude, longitude, 12);
         },
         () => alert('No se pudo obtener el GPS. Toca directamente en el mapa.')
       );
@@ -38,6 +38,8 @@ const UI = {
       const active = MapController.toggle3D();
       btn3D.classList.toggle('active', active);
     });
+
+    // Botón Vista Mapa / IGN / Satélite
     const btnSat = document.getElementById('btn-sat');
     if (btnSat) {
       btnSat.addEventListener('click', () => {
@@ -126,10 +128,12 @@ const UI = {
     statusMsg.textContent = `Rastreando hitos en ${radius} km a la redonda...`;
 
     try {
-      this.allHitos = await Search.findHitos(MapController.currentPin.lat, 
-          const commHitos = Community.getInRadius(MapController.currentPin.lat, MapController.currentPin.lon, radius);
-      this.allHitos = [...commHitos, ...this.allHitos].sort((a, b) => a.distance - b.distance);
-MapController.currentPin.lon, radius);
+      const publicHitos = await Search.findHitos(MapController.currentPin.lat, MapController.currentPin.lon, radius);
+      const commHitos = (typeof Community !== 'undefined')
+        ? Community.getInRadius(MapController.currentPin.lat, MapController.currentPin.lon, radius)
+        : [];
+
+      this.allHitos = [...commHitos, ...publicHitos].sort((a, b) => a.distance - b.distance);
       MapController.plotHitos(this.allHitos);
 
       document.getElementById('results-count').textContent = this.allHitos.length;
@@ -200,7 +204,6 @@ MapController.currentPin.lon, radius);
       </div>
     `;
 
-       // Si tiene foto subida por la comunidad, mostrarla; si no, buscar en Wikimedia
     if (hito.customPhoto) {
       document.getElementById('photo-slot').innerHTML = `<img src="${hito.customPhoto}" alt="${hito.name}" class="detail-photo">`;
     } else {
