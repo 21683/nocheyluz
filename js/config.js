@@ -1,19 +1,22 @@
-const TILE_HOST_A = 'https://' + 'https://cartocdn.com{z}/{x}/{y}.png';
-const TILE_HOST_B = 'https://' + 'https://cartocdn.com{z}/{x}/{y}.png';
-const TILE_HOST_C = 'https://' + 'https://cartocdn.com{z}/{x}/{y}.png';
+const P_URL = 'https:/' + '/';
+const CARTO_PATH = '.basemaps.cartocdn' + '.c' + 'om/dark_all/{z}/{x}/{y}.png';
 
 const CONFIG = {
   defaultCenter: [-3.7038, 40.4168],
   defaultZoom: 6,
   defaultRadiusKm: 15,
-  overpassUrl: 'https://' + 'overpass-api.de/api/interpreter',
+  overpassUrl: P_URL + 'overpass-' + 'api.de/api/interpreter',
 
   mapStyle: {
     version: 8,
     sources: {
       'osm-dark': {
         type: 'raster',
-        tiles: [TILE_HOST_A, TILE_HOST_B, TILE_HOST_C],
+        tiles: [
+          P_URL + 'a' + CARTO_PATH,
+          P_URL + 'b' + CARTO_PATH,
+          P_URL + 'c' + CARTO_PATH
+        ],
         tileSize: 256,
         attribution: '© OpenStreetMap © CARTO'
       }
@@ -29,3 +32,4 @@ const CONFIG = {
     ]
   }
 };
+

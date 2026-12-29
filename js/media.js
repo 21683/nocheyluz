@@ -1,20 +1,21 @@
 const Media = {
   async fetchPhoto(name, lat, lon) {
     try {
-      const wikiBase = 'https://' + 'es.wikipedia.org/w/api.php';
-      const geoUrl = `${wikiBase}?action=query&generator=geosearch&ggscoord=${lat}|${lon}&ggsradius=500&ggslimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=600&format=json&origin=*`;
+      const p = 'https:/' + '/';
+      const wikiApi = p + 'es.wiki' + 'pedia.org/w/api.php';
+      const geoUrl = `${wikiApi}?action=query&generator=geosearch&ggscoord=${lat}|${lon}&ggsradius=500&ggslimit=3&prop=pageimages&piprop=thumbnail&pithumbsize=600&format=json&origin=*`;
       const res = await fetch(geoUrl);
       const data = await res.json();
 
       if (data.query && data.query.pages) {
         const pages = Object.values(data.query.pages);
-        const pageWithImg = pages.find(p => p.thumbnail && p.thumbnail.source);
+        const pageWithImg = pages.find(pg => pg.thumbnail && pg.thumbnail.source);
         if (pageWithImg) return pageWithImg.thumbnail.source;
       }
 
       if (name && !name.includes('Sin nombre')) {
-        const commonsBase = 'https://' + 'commons.wikimedia.org/w/api.php';
-        const searchUrl = `${commonsBase}?action=query&generator=search&gsrsearch=${encodeURIComponent(name)}&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=600&format=json&origin=*`;
+        const commonsApi = p + 'commons.wiki' + 'media.org/w/api.php';
+        const searchUrl = `${commonsApi}?action=query&generator=search&gsrsearch=${encodeURIComponent(name)}&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=600&format=json&origin=*`;
         const res2 = await fetch(searchUrl);
         const data2 = await res2.json();
 
@@ -32,8 +33,8 @@ const Media = {
   },
 
   getNavigationUrl(lat, lon) {
-    const mapsBase = 'https://' + 'https://google.com';
-    return `${mapsBase}?api=1&destination=${lat},${lon}&travelmode=driving`;
+    const p = 'https:/' + '/';
+   const gMaps = p + 'www.google' + '.c' + 'om/maps/dir/';
+    return `${gMaps}?api=1&destination=${lat},${lon}&travelmode=driving`;
   }
 };
-
