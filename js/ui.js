@@ -1,0 +1,165 @@
+const UI = {
+  allHitos: [],
+  currentFilter: 'all',
+
+  init() {
+    MapController.init();
+    this.bindEvents();
+  },
+
+  bindEvents() {
+    // Deslizador de radio
+    const slider = document.getElementById('radius-slider');
+    const radiusVal = document.getElementById('radius-value');
+    slider.addEventListener('input', () => {
+      radiusVal.textContent = slider.value;
+      if (MapController.currentPin) {
+        MapController.drawRadiusCircle(MapController.currentPin.lat, MapController.currentPin.lon, parseInt(slider.value, 10));
+      }
+    });
+
+    // Botón GPS
+    document.getElementById('btn-gps').addEventListener('click', () => {
+      if (!navigator.geolocation) return alert('Tu dispositivo no soporta GPS.');
+      document.getElementById('status-msg').textContent = 'Localizando tu posición...';
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          MapController.setPin(latitude, longitude);
+          MapController.flyTo(latitude, longitude, 11);
+        },
+        () => alert('No se pudo obtener el GPS. Toca directamente en el mapa.')
+      );
+    });
+
+    // Botón 2D / 3D
+    const btn3D = document.getElementById('btn-3d');
+    btn3D.addEventListener('click', () => {
+      const active = MapController.toggle3D();
+      btn3D.classList.toggle('active', active);
+    });
+
+    // Botón Buscar Hitos
+    document.getElementById('btn-search').addEventListener('click', () => this.handleSearch());
+
+    // Navegación entre pantallas y botones ATRÁS
+    document.getElementById('btn-results').addEventListener('click', () => this.showScreen('screen-results'));
+    document.getElementById('btn-back-to-map').addEventListener('click', () => this.showScreen('screen-map'));
+    document.getElementById('btn-back-to-results').addEventListener('click', () => this.showScreen('screen-results'));
+    document.getElementById('btn-detail-to-map').addEventListener('click', () => this.showScreen('screen-map'));
+
+    // Filtros en la caja de resultados
+    document.querySelectorAll('.filter-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+        this.currentFilter = chip.dataset.filter;
+        this.renderResultsList();
+      });
+    });
+  },
+
+  async handleSearch() {
+    if (!MapController.currentPin) {
+      alert('Primero toca en el mapa (o pulsa 📍) para poner el pin de inicio.');
+      return;
+    }
+
+    const radius = parseInt(document.getElementById('radius-slider').value, 10);
+    const statusMsg = document.getElementById('status-msg');
+    const btnResults = document.getElementById('btn-results');
+
+    statusMsg.textContent = `Rastreando hitos en ${radius} km a la redonda...`;
+
+    try {
+      this.allHitos = await Search.findHitos(MapController.currentPin.lat, MapController.currentPin.lon, radius);
+      MapController.plotHitos(this.allHitos);
+
+      document.getElementById('results-count').textContent = this.allHitos.length;
+      document.getElementById('results-badge').textContent = this.allHitos.length;
+      btnResults.classList.remove('hidden');
+
+      statusMsg.textContent = `¡Listo! ${this.allHitos.length} hitos encontrados. Pulsa "Resultados".`;
+    } catch (err) {
+      statusMsg.textContent = 'Error al buscar. Inténtalo de nuevo en unos segundos.';
+      console.error(err);
+    }
+  },
+
+  renderResultsList() {
+    const container = document.getElementById('results-list');
+    container.innerHTML = '';
+
+    const filtered = this.currentFilter === 'all'
+      ? this.allHitos
+      : this.allHitos.filter(h => h.category === this.currentFilter);
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<p class="status-text">No hay hitos en esta categoría dentro del radio.</p>';
+      return;
+    }
+
+    filtered.forEach(hito => {
+      const card = document.createElement('div');
+      card.className = 'hito-card';
+      card.innerHTML = `
+        <div class="hito-info">
+          <h3>${hito.name}</h3>
+          <div class="hito-meta">${hito.label}</div>
+        </div>
+        <div class="hito-dist">${hito.distance} km</div>
+      `;
+      card.addEventListener('click', () => this.openDetail(hito));
+      container.appendChild(card);
+    });
+  },
+
+  async openDetail(hito) {
+    this.showScreen('screen-detail');
+    const container = document.getElementById('detail-content');
+    const astro = Astro.getAstroData(hito.lat, hito.lon);
+    const navUrl = Media.getNavigationUrl(hito.lat, hito.lon);
+
+    container.innerHTML = `
+      <div id="photo-slot"></div>
+      <h1 class="detail-title">${hito.name}</h1>
+      <span class="detail-tag">${hito.label} • A ${hito.distance} km</span>
+
+      <div class="info-box">
+        <h4>☀️ Sol y 🌙 Luna (Alineaciones Hoy)</h4>
+        <div class="info-row"><span>Salida del Sol:</span><strong>${astro.sunrise} (Acimut ${astro.sunriseAz})</strong></div>
+        <div class="info-row"><span>Puesta del Sol:</span><strong>${astro.sunset} (Acimut ${astro.sunsetAz})</strong></div>
+        <div class="info-row"><span>Salida de la Luna:</span><strong>${astro.moonrise} (Acimut ${astro.moonriseAz})</strong></div>
+        <div class="info-row"><span>Puesta de la Luna:</span><strong>${astro.moonset} (Acimut ${astro.moonsetAz})</strong></div>
+        <div class="info-row"><span>Iluminación Lunar:</span><strong>${astro.moonPhase}</strong></div>
+      </div>
+
+      <div class="info-box">
+        <h4>📍 Situación y Accesibilidad</h4>
+        <div class="info-row"><span>Coordenadas:</span><strong>${hito.lat.toFixed(5)}, ${hito.lon.toFixed(5)}</strong></div>
+        <div class="info-row"><span>Acceso:</span><strong>${hito.access}</strong></div>
+        <p class="hito-meta" style="margin-top:8px;">${hito.description}</p>
+        <a href="${navUrl}" target="_blank" class="route-btn">🧭 Cómo llegar (Abrir Ruta GPS)</a>
+      </div>
+    `;
+
+    // Cargar foto en segundo plano si existe en Wikimedia
+    const photoUrl = await Media.fetchPhoto(hito.name, hito.lat, hito.lon);
+    if (photoUrl) {
+      document.getElementById('photo-slot').innerHTML = `<img src="${photoUrl}" alt="${hito.name}" class="detail-photo">`;
+    }
+  },
+
+  showScreen(screenId) {
+    if (screenId === 'screen-results') this.renderResultsList();
+    document.querySelectorAll('.screen').forEach(s => {
+      s.classList.remove('active');
+      s.classList.add('hidden');
+    });
+    const target = document.getElementById(screenId);
+    target.classList.remove('hidden');
+    target.classList.add('active');
+  }
+};
+
+document.addEventListener('DOMContentLoaded', () => UI.init());

@@ -1,0 +1,119 @@
+const MapController = {
+  map: null,
+  pinMarker: null,
+  hitoMarkers: [],
+  currentPin: null,
+  is3D: true,
+
+  init() {
+    this.map = new maplibregl.Map({
+      container: 'map',
+      style: CONFIG.mapStyle,
+      center: CONFIG.defaultCenter,
+      zoom: CONFIG.defaultZoom,
+      pitch: 50, // Inclinación 3D inicial
+      bearing: 0
+    });
+
+    this.map.on('load', () => {
+      this.setupRadiusLayer();
+    });
+
+    // Al tocar el mapa, plantar el pin de inicio
+    this.map.on('click', (e) => {
+      this.setPin(e.lngLat.lat, e.lngLat.lng);
+    });
+  },
+
+  setPin(lat, lon) {
+    this.currentPin = { lat, lon };
+
+    if (!this.pinMarker) {
+      this.pinMarker = new maplibregl.Marker({ color: '#f59e0b' })
+        .setLngLat([lon, lat])
+        .addTo(this.map);
+    } else {
+      this.pinMarker.setLngLat([lon, lat]);
+    }
+
+    const radius = parseInt(document.getElementById('radius-slider').value, 10);
+    this.drawRadiusCircle(lat, lon, radius);
+    document.getElementById('status-msg').textContent = `Pin fijado (${lat.toFixed(4)}, ${lon.toFixed(4)}). Pulsa Buscar.`;
+  },
+
+  setupRadiusLayer() {
+    this.map.addSource('search-radius', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] }
+    });
+
+    this.map.addLayer({
+      id: 'search-radius-fill',
+      type: 'fill',
+      source: 'search-radius',
+      paint: {
+        'fill-color': '#f59e0b',
+        'fill-opacity': 0.14
+      }
+    });
+
+    this.map.addLayer({
+      id: 'search-radius-line',
+      type: 'line',
+      source: 'search-radius',
+      paint: {
+        'line-color': '#f59e0b',
+        'line-width': 2
+      }
+    });
+  },
+
+  drawRadiusCircle(lat, lon, radiusKm) {
+    if (!this.map.getSource('search-radius')) return;
+    const points = 64;
+    const coords = [];
+    const distanceX = radiusKm / (111.320 * Math.cos(lat * Math.PI / 180));
+    const distanceY = radiusKm / 110.574;
+
+    for (let i = 0; i < points; i++) {
+      const theta = (i / points) * (2 * Math.PI);
+      coords.push([lon + distanceX * Math.cos(theta), lat + distanceY * Math.sin(theta)]);
+    }
+    coords.push(coords[0]);
+
+    this.map.getSource('search-radius').setData({
+      type: 'Feature',
+      geometry: { type: 'Polygon', coordinates: [coords] }
+    });
+  },
+
+  plotHitos(hitos) {
+    // Limpiar marcadores anteriores
+    this.hitoMarkers.forEach(m => m.remove());
+    this.hitoMarkers = [];
+
+    hitos.forEach(hito => {
+      const color = hito.category === 'abandoned' ? '#ef4444' : '#3b82f6';
+      const marker = new maplibregl.Marker({ color, scale: 0.75 })
+        .setLngLat([hito.lon, hito.lat])
+        .addTo(this.map);
+
+      marker.getElement().addEventListener('click', (e) => {
+        e.stopPropagation();
+        UI.openDetail(hito);
+      });
+
+      this.hitoMarkers.push(marker);
+    });
+  },
+
+  toggle3D() {
+    this.is3D = !this.is3D;
+    this.map.easeTo({ pitch: this.is3D ? 55 : 0, duration: 500 });
+    return this.is3D;
+  },
+
+  flyTo(lat, lon, zoom = 13) {
+    this.map.flyTo({ center: [lon, lat], zoom: zoom });
+  }
+};
