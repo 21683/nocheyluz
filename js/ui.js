@@ -8,7 +8,6 @@ const UI = {
   },
 
   bindEvents() {
-    // Deslizador de radio
     const slider = document.getElementById('radius-slider');
     const radiusVal = document.getElementById('radius-value');
     slider.addEventListener('input', () => {
@@ -18,7 +17,6 @@ const UI = {
       }
     });
 
-    // Botón GPS
     document.getElementById('btn-gps').addEventListener('click', () => {
       if (!navigator.geolocation) return alert('Tu dispositivo no soporta GPS.');
       document.getElementById('status-msg').textContent = 'Localizando tu posición...';
@@ -26,20 +24,18 @@ const UI = {
         (pos) => {
           const { latitude, longitude } = pos.coords;
           MapController.setPin(latitude, longitude);
-          MapController.flyTo(latitude, longitude, 12);
+          MapController.flyTo(latitude, longitude, 13);
         },
         () => alert('No se pudo obtener el GPS. Toca directamente en el mapa.')
       );
     });
 
-    // Botón 2D / 3D
     const btn3D = document.getElementById('btn-3d');
     btn3D.addEventListener('click', () => {
       const active = MapController.toggle3D();
       btn3D.classList.toggle('active', active);
     });
 
-    // Botón Vista Mapa / IGN / Satélite
     const btnSat = document.getElementById('btn-sat');
     if (btnSat) {
       btnSat.addEventListener('click', () => {
@@ -48,7 +44,6 @@ const UI = {
       });
     }
 
-    // Buscador de pueblos / lugares
     const btnTogglePlace = document.getElementById('btn-toggle-place');
     const placeBox = document.getElementById('place-search-box');
     const placeInput = document.getElementById('place-input');
@@ -95,16 +90,12 @@ const UI = {
       });
     }
 
-    // Botón Buscar Hitos
     document.getElementById('btn-search').addEventListener('click', () => this.handleSearch());
-
-    // Navegación entre pantallas y botones ATRÁS
     document.getElementById('btn-results').addEventListener('click', () => this.showScreen('screen-results'));
     document.getElementById('btn-back-to-map').addEventListener('click', () => this.showScreen('screen-map'));
     document.getElementById('btn-back-to-results').addEventListener('click', () => this.showScreen('screen-results'));
     document.getElementById('btn-detail-to-map').addEventListener('click', () => this.showScreen('screen-map'));
 
-    // Filtros en la caja de resultados
     document.querySelectorAll('.filter-chip').forEach(chip => {
       chip.addEventListener('click', () => {
         document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
@@ -114,7 +105,6 @@ const UI = {
       });
     });
   },
-
   async handleSearch() {
     if (!MapController.currentPin) {
       alert('Primero toca en el mapa (o pulsa 📍) para poner el pin de inicio.');
@@ -125,7 +115,7 @@ const UI = {
     const statusMsg = document.getElementById('status-msg');
     const btnResults = document.getElementById('btn-results');
 
-    statusMsg.textContent = `Rastreando hitos en ${radius} km a la redonda...`;
+    statusMsg.textContent = `Filtrando hitos fotogénicos en ${radius} km...`;
 
     try {
       const publicHitos = await Search.findHitos(MapController.currentPin.lat, MapController.currentPin.lon, radius);
@@ -140,7 +130,7 @@ const UI = {
       document.getElementById('results-badge').textContent = this.allHitos.length;
       btnResults.classList.remove('hidden');
 
-      statusMsg.textContent = `¡Listo! ${this.allHitos.length} hitos encontrados. Pulsa "Resultados".`;
+      statusMsg.textContent = `¡Listo! ${this.allHitos.length} hitos relevantes. Pulsa "Resultados".`;
     } catch (err) {
       statusMsg.textContent = 'Error al buscar. Inténtalo de nuevo en unos segundos.';
       console.error(err);
@@ -186,32 +176,80 @@ const UI = {
       <h1 class="detail-title">${hito.name}</h1>
       <span class="detail-tag">${hito.label} • A ${hito.distance} km</span>
 
-      <div class="info-box">
-        <h4>☀️ Sol y 🌙 Luna (Alineaciones Hoy)</h4>
-        <div class="info-row"><span>Salida del Sol:</span><strong>${astro.sunrise} (Acimut ${astro.sunriseAz})</strong></div>
-        <div class="info-row"><span>Puesta del Sol:</span><strong>${astro.sunset} (Acimut ${astro.sunsetAz})</strong></div>
-        <div class="info-row"><span>Salida de la Luna:</span><strong>${astro.moonrise} (Acimut ${astro.moonriseAz})</strong></div>
-        <div class="info-row"><span>Puesta de la Luna:</span><strong>${astro.moonset} (Acimut ${astro.moonsetAz})</strong></div>
-        <div class="info-row"><span>Iluminación Lunar:</span><strong>${astro.moonPhase}</strong></div>
+      <div class="detail-actions-row">
+        <button id="btn-focus-hito-map" class="action-btn-map">🗺️ Ver en el Mapa</button>
+        <a href="${navUrl}" target="_blank" class="action-btn-gps">🧭 Cómo llegar (GPS)</a>
       </div>
 
       <div class="info-box">
         <h4>📍 Situación y Accesibilidad</h4>
         <div class="info-row"><span>Coordenadas:</span><strong>${hito.lat.toFixed(5)}, ${hito.lon.toFixed(5)}</strong></div>
+        <div class="info-row"><span>Entorno:</span><strong>${hito.locality || 'Zona rural'}</strong></div>
+        <div class="info-row"><span>Altitud:</span><strong>${hito.elevation || 'Ver en mapa'}</strong></div>
         <div class="info-row"><span>Acceso:</span><strong>${hito.access}</strong></div>
-        <p class="hito-meta" style="margin-top:8px;">${hito.description}</p>
-        <a href="${navUrl}" target="_blank" class="route-btn">🧭 Cómo llegar (Abrir Ruta GPS)</a>
+        <p class="hito-meta" style="margin-top:8px; line-height:1.4;">${hito.description}</p>
+      </div>
+
+      <div class="info-box">
+        <h4>☀️ Sol y 🌙 Luna Hoy (Luna ${astro.moonPhase})</h4>
+        <div class="astro-grid">
+          <div class="astro-cell"><span>🌅 Salida Sol</span><strong>${astro.sunrise} (${astro.sunriseAz})</strong></div>
+          <div class="astro-cell"><span>🌇 Puesta Sol</span><strong>${astro.sunset} (${astro.sunsetAz})</strong></div>
+          <div class="astro-cell"><span>🌔 Salida Luna</span><strong>${astro.moonrise} (${astro.moonriseAz})</strong></div>
+          <div class="astro-cell"><span>🌘 Puesta Luna</span><strong>${astro.moonset} (${astro.moonsetAz})</strong></div>
+        </div>
       </div>
     `;
 
-    if (hito.customPhoto) {
-      document.getElementById('photo-slot').innerHTML = `<img src="${hito.customPhoto}" alt="${hito.name}" class="detail-photo">`;
-    } else {
-      const photoUrl = await Media.fetchPhoto(hito.name, hito.lat, hito.lon);
-      if (photoUrl) {
-        document.getElementById('photo-slot').innerHTML = `<img src="${photoUrl}" alt="${hito.name}" class="detail-photo">`;
-      }
+    document.getElementById('btn-focus-hito-map').addEventListener('click', () => {
+      MapController.focusHito(hito);
+    });
+
+    let photoList = [];
+    if (hito.customPhoto) photoList.push(hito.customPhoto);
+
+    const webPhotos = await Media.fetchPhotos(hito.name, hito.lat, hito.lon);
+    photoList = [...photoList, ...webPhotos];
+
+    if (photoList.length > 0) {
+      const slot = document.getElementById('photo-slot');
+      slot.innerHTML = `
+        <div class="photo-carousel">
+          ${photoList.map((src, idx) => `<img src="${src}" alt="${hito.name} ${idx + 1}" class="carousel-img">`).join('')}
+        </div>
+        <p class="photo-hint">👆 Toca cualquier foto para ampliarla (${photoList.length} disponible${photoList.length > 1 ? 's' : ''})</p>
+      `;
+
+      slot.querySelectorAll('.carousel-img').forEach(imgEl => {
+        imgEl.addEventListener('click', () => this.openLightbox(imgEl.src));
+      });
     }
+  },
+
+  openLightbox(src) {
+    let lb = document.getElementById('photo-lightbox');
+    if (!lb) {
+      lb = document.createElement('div');
+      lb.id = 'photo-lightbox';
+      lb.className = 'lightbox-overlay';
+
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'lightbox-close';
+      closeBtn.textContent = '✕ Cerrar Foto';
+      closeBtn.addEventListener('click', () => lb.classList.add('hidden'));
+
+      const bigImg = document.createElement('img');
+      bigImg.id = 'lb-img';
+
+      lb.appendChild(closeBtn);
+      lb.appendChild(bigImg);
+      lb.addEventListener('click', (e) => {
+        if (e.target === lb) lb.classList.add('hidden');
+      });
+      document.body.appendChild(lb);
+    }
+    document.getElementById('lb-img').src = src;
+    lb.classList.remove('hidden');
   },
 
   showScreen(screenId) {
@@ -225,4 +263,3 @@ const UI = {
     target.classList.add('active');
   }
 };
-

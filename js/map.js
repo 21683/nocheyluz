@@ -93,18 +93,64 @@ const MapController = {
     this.hitoMarkers = [];
 
     hitos.forEach(hito => {
-      const color = hito.category === 'community' ? '#f59e0b' : (hito.category === 'abandoned' ? '#ef4444' : '#3b82f6');
-      const marker = new maplibregl.Marker({ color, scale: 0.78 })
-        .setLngLat([hito.lon, hito.lat])
-        .addTo(this.map);
+      // Marcador personalizado con pin + etiqueta legible con el nombre
+      const wrapper = document.createElement('div');
+      wrapper.style.display = 'flex';
+      wrapper.style.flexDirection = 'column';
+      wrapper.style.alignItems = 'center';
+      wrapper.style.cursor = 'pointer';
 
-      marker.getElement().addEventListener('click', (e) => {
+      const dotColor = hito.category === 'community' ? '#f59e0b' : (hito.category === 'abandoned' ? '#ef4444' : '#3b82f6');
+
+      const label = document.createElement('div');
+      label.textContent = hito.name;
+      label.style.background = 'rgba(11, 15, 25, 0.9)';
+      label.style.color = '#f3f4f6';
+      label.style.border = `1px solid ${dotColor}`;
+      label.style.borderRadius = '6px';
+      label.style.padding = '2px 6px';
+      label.style.fontSize = '11px';
+      label.style.fontWeight = '700';
+      label.style.whiteSpace = 'nowrap';
+      label.style.maxWidth = '140px';
+      label.style.overflow = 'hidden';
+      label.style.textOverflow = 'ellipsis';
+      label.style.marginBottom = '3px';
+      label.style.boxShadow = '0 2px 6px rgba(0,0,0,0.7)';
+
+      const pin = document.createElement('div');
+      pin.style.width = '14px';
+      pin.style.height = '14px';
+      pin.style.borderRadius = '50%';
+      pin.style.background = dotColor;
+      pin.style.border = '2px solid #fff';
+      pin.style.boxShadow = '0 0 8px rgba(0,0,0,0.8)';
+
+      wrapper.appendChild(label);
+      wrapper.appendChild(pin);
+
+      wrapper.addEventListener('click', (e) => {
         e.stopPropagation();
         UI.openDetail(hito);
       });
 
+      const marker = new maplibregl.Marker({ element: wrapper, anchor: 'bottom' })
+        .setLngLat([hito.lon, hito.lat])
+        .addTo(this.map);
+
       this.hitoMarkers.push(marker);
     });
+  },
+
+  focusHito(hito) {
+    UI.showScreen('screen-map');
+    this.map.flyTo({
+      center: [hito.lon, hito.lat],
+      zoom: 16.5,
+      pitch: this.is3D ? 55 : 0,
+      duration: 900
+    });
+    document.getElementById('status-msg').textContent = `📍 Mostrando: ${hito.name} (${hito.distance} km)`;
   },
 
   toggle3D() {
