@@ -7,21 +7,24 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#0b0f19">
   
-  <!-- Estilos del Mapa 3D (MapLibre) -->
-  <link href="https://unpkg.com" rel="stylesheet" />
+  <script>
+    // Carga blindada de librerías externas
+    const cdn = 'https://' + 'https://unpkg.com';
+    const mlCss = document.createElement('link');
+    mlCss.rel = 'stylesheet';
+    mlCss.href = cdn + 'maplibre-gl@4.7.1/dist/maplibre-gl.css';
+    document.head.appendChild(mlCss);
+  </script>
   
-  <!-- Nuestros archivos CSS modulares -->
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/map.css">
   <link rel="stylesheet" href="css/panels.css">
 </head>
 <body>
 
-  <!-- PANTALLA 1: MAPA 3D PRINCIPAL -->
   <main id="screen-map" class="screen active">
     <div id="map"></div>
 
-    <!-- Barra superior minimalista -->
     <header class="top-bar">
       <div class="brand">🌙 Noche<span>YLuz</span></div>
       <div class="top-actions">
@@ -30,7 +33,6 @@
       </div>
     </header>
 
-    <!-- Panel inferior de búsqueda -->
     <section class="search-dock">
       <div class="radius-control">
         <label for="radius-slider">Radio: <strong id="radius-value">15</strong> km</label>
@@ -47,7 +49,6 @@
     </section>
   </main>
 
-  <!-- PANTALLA 2: CAJA DE RESULTADOS -->
   <section id="screen-results" class="screen hidden">
     <header class="panel-header">
       <button id="btn-back-to-map" class="btn-back">← Mapa</button>
@@ -61,33 +62,42 @@
       <button class="filter-chip" data-filter="historic">Monumentos / Iglesias</button>
     </div>
 
-    <div id="results-list" class="results-container">
-      <!-- Aquí se cargan los hitos dinámicamente -->
-    </div>
+    <div id="results-list" class="results-container"></div>
   </section>
 
-  <!-- PANTALLA 3: FICHA DETALLADA DEL HITO -->
   <section id="screen-detail" class="screen hidden">
     <header class="panel-header">
       <button id="btn-back-to-results" class="btn-back">← Resultados</button>
       <button id="btn-detail-to-map" class="btn-back-alt">Mapa</button>
     </header>
 
-    <article id="detail-content" class="detail-container">
-      <!-- Aquí se cargan fotos, datos, astros y ruta del hito -->
-    </article>
+    <article id="detail-content" class="detail-container"></article>
   </section>
 
-  <!-- Librerías externas gratuitas (Mapa 3D y Cálculo Solar/Lunar) -->
-  <script src="https://unpkg.com"></script>
-  <script src="https://unpkg.com"></script>
+  <script>
+    // Carga secuencial blindada de scripts externos y nuestros módulos
+    function loadScript(src) {
+      return new Promise((resolve) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        document.body.appendChild(s);
+      });
+    }
 
-  <!-- Nuestros archivos JavaScript modulares -->
-  <script src="js/config.js"></script>
-  <script src="js/astro.js"></script>
-  <script src="js/media.js"></script>
-  <script src="js/search.js"></script>
-  <script src="js/map.js"></script>
-  <script src="js/ui.js"></script>
+    (async () => {
+      const cdn = 'https://' + 'https://unpkg.com';
+      await loadScript(cdn + 'maplibre-gl@4.7.1/dist/maplibre-gl.js');
+      await loadScript(cdn + 'suncalc@1.9.0/suncalc.js');
+      await loadScript('js/config.js');
+      await loadScript('js/astro.js');
+      await loadScript('js/media.js');
+      await loadScript('js/search.js');
+      await loadScript('js/map.js');
+      await loadScript('js/ui.js');
+      UI.init();
+    })();
+  </script>
 </body>
 </html>
+

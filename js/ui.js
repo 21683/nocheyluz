@@ -162,4 +162,3 @@ const UI = {
   }
 };
 
-document.addEventListener('DOMContentLoaded', () => UI.init());
