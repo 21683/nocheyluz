@@ -1,21 +1,23 @@
 const Filters = {
-  STORAGE_KEY: 'nocheyluz_custom_filters_v1',
+  STORAGE_KEY: 'nocheyluz_custom_filters_v2',
 
   defaultExclude: [
     'Camino', 'Calle', 'Vereda', 'Urbanización', 'Bezana', 'Haza',
     'Sierra', 'Arroyo', 'Polígono', 'Avenida', 'Plaza', 'Barriada',
-    'Parcela', 'Carretera', 'Sendero', 'Cañada', 'Colada'
+    'Parcela', 'Carretera', 'Sendero', 'Cañada', 'Colada',
+    'Salón de bodas', 'Telégrafo', 'Cerro', 'Alameda', 'Torrecilla',
+    'Torrelaguna', 'Restaurante', 'Hotel'
   ],
 
   defaultInclude: [
     'Iglesia', 'Ermita', 'Cortijo', 'Hacienda', 'Ruinas', 'Castillo',
-    'Torre', 'Monasterio', 'Convento', 'Estación', 'Vehículo',
-    'Fábrica', 'Molino', 'Puente', 'Acueducto', 'Atalaya'
+    'Alcázar', 'Monasterio', 'Convento', 'Estación', 'Vehículo',
+    'Fábrica', 'Molino', 'Puente', 'Acueducto'
   ],
 
   state: {
-    exclude: [], // { term: string, checked: boolean }
-    include: []  // { term: string, checked: boolean }
+    exclude: [],
+    include: []
   },
 
   init() {
@@ -33,7 +35,6 @@ const Filters = {
       }
     } catch (e) {}
 
-    // Por defecto: EXCLUIR todos marcados (true), INCLUIR todos desmarcados (false)
     this.state.exclude = this.defaultExclude.map(t => ({ term: t, checked: true }));
     this.state.include = this.defaultInclude.map(t => ({ term: t, checked: false }));
     this.saveState();
@@ -50,27 +51,17 @@ const Filters = {
     const btnAddEx = document.getElementById('btn-add-exclude');
     const btnAddIn = document.getElementById('btn-add-include');
 
-    if (btnOpen) {
-      btnOpen.addEventListener('click', () => UI.showScreen('screen-filters'));
-    }
-    if (btnClose) {
-      btnClose.addEventListener('click', () => UI.showScreen('screen-map'));
-    }
+    if (btnOpen) btnOpen.addEventListener('click', () => UI.showScreen('screen-filters'));
+    if (btnClose) btnClose.addEventListener('click', () => UI.showScreen('screen-map'));
     if (btnApply) {
       btnApply.addEventListener('click', () => {
         UI.showScreen('screen-map');
-        if (UI.allHitos && UI.allHitos.length > 0) {
-          UI.applyLiveFilters();
-        }
+        if (UI.rawHitos && UI.rawHitos.length > 0) UI.applyLiveFilters();
       });
     }
 
-    if (btnAddEx) {
-      btnAddEx.addEventListener('click', () => this.promptNewTerm('exclude'));
-    }
-    if (btnAddIn) {
-      btnAddIn.addEventListener('click', () => this.promptNewTerm('include'));
-    }
+    if (btnAddEx) btnAddEx.addEventListener('click', () => this.promptNewTerm('exclude'));
+    if (btnAddIn) btnAddIn.addEventListener('click', () => this.promptNewTerm('include'));
   },
 
   promptNewTerm(type) {
@@ -120,28 +111,21 @@ const Filters = {
   },
 
   filterList(hitos) {
-    const activeExcludes = this.state.exclude
-      .filter(i => i.checked)
-      .map(i => i.term.toLowerCase());
-
-    const activeIncludes = this.state.include
-      .filter(i => i.checked)
-      .map(i => i.term.toLowerCase());
+    const activeExcludes = this.state.exclude.filter(i => i.checked).map(i => i.term.toLowerCase());
+    const activeIncludes = this.state.include.filter(i => i.checked).map(i => i.term.toLowerCase());
 
     return hitos.filter(hito => {
-      // Nunca filtrar los aportes propios de la comunidad
       if (hito.category === 'community') return true;
 
-      const text = `${hito.name} ${hito.label} ${hito.description}`.toLowerCase();
+      // Comparamos SOLO contra el nombre real del lugar (no contra la etiqueta automática)
+      const realName = hito.name.toLowerCase();
 
-      // 1. Si contiene alguna palabra marcada en EXCLUIR -> fuera
-      if (activeExcludes.some(word => text.includes(word))) {
+      if (activeExcludes.some(word => realName.includes(word))) {
         return false;
       }
 
-      // 2. Si hay alguna palabra marcada en INCLUIR -> debe cumplir al menos una
       if (activeIncludes.length > 0) {
-        return activeIncludes.some(word => text.includes(word));
+        return activeIncludes.some(word => realName.includes(word));
       }
 
       return true;
