@@ -1,10 +1,10 @@
-const DB_HOST = 'nocheyluz-default-rtdb.europe-west1.firebasedatabase' + '.app';
+const DB_HOST = 'nocheyluz-default-rtdb.europe-west1.firebasedatabase' + '.a' + 'pp';
 const DB_URL = 'https:/' + '/' + DB_HOST + '/hitos.json';
 
 const Community = {
   STORAGE_KEY: 'nocheyluz_community_cache',
   cloudHitos: [],
-  tempPhotoBase64: null,
+  tempPhotosBase64: [],
 
   async init() {
     this.loadLocalCache();
@@ -46,27 +46,23 @@ const Community = {
       );
     });
 
-    // Comprimir foto para subirla rápida a la nube compartida
-    photoInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const maxW = 640;
-          const scale = Math.min(1, maxW / img.width);
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
-          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          this.tempPhotoBase64 = canvas.toDataURL('image/jpeg', 0.65);
-          document.getElementById('add-photo-preview').innerHTML =
-            `<img src="${this.tempPhotoBase64}" class="detail-photo" style="margin-top:8px; height:150px;">`;
-        };
-        img.src = ev.target.result;
-      };
-      reader.readAsDataURL(file);
+    // Procesar y comprimir múltiples fotos (hasta 5)
+    photoInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files).slice(0, 5);
+      if (files.length === 0) return;
+
+      const preview = document.getElementById('add-photo-preview');
+      preview.innerHTML = '<span class="hito-meta">Procesando fotos...</span>';
+      this.tempPhotosBase64 = [];
+
+      for (const file of files) {
+        const compressed = await this.compressImage(file);
+        if (compressed) this.tempPhotosBase64.push(compressed);
+      }
+
+      preview.innerHTML = this.tempPhotosBase64
+        .map(src => `<img src="${src}" style="width:110px; height:90px; object-fit:cover; border-radius:8px; flex-shrink:0; border:1px solid var(--accent);">`)
+        .join('');
     });
 
     form.addEventListener('submit', (e) => {
@@ -79,8 +75,29 @@ const Community = {
     }
   },
 
+  compressImage(file) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 640;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', 0.62));
+        };
+        img.onerror = () => resolve(null);
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  },
+
   prepareForm() {
-    this.tempPhotoBase64 = null;
+    this.tempPhotosBase64 = [];
     document.getElementById('community-form').reset();
     document.getElementById('add-photo-preview').innerHTML = '';
 
@@ -147,7 +164,7 @@ const Community = {
       elevation: 'Ver relieve en mapa',
       access: accessFull,
       description: notes || 'Punto verificado por la comunidad NocheYLuz.',
-      customPhoto: this.tempPhotoBase64 || null,
+      customPhotos: this.tempPhotosBase64,
       createdAt: new Date().toISOString()
     };
 
@@ -161,7 +178,7 @@ const Community = {
       if (!res.ok) throw new Error('Error al guardar en Firebase');
 
       await this.syncFromCloud();
-      alert('¡Hito compartido en la nube! Ya lo pueden ver todos los colegas.');
+      alert('¡Hito y fotos compartidos en la nube!');
       UI.showScreen('screen-map');
       MapController.flyTo(lat, lon, 15);
 

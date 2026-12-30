@@ -1,27 +1,32 @@
 const Astro = {
-  getAstroData(lat, lon) {
-    const now = new Date();
-    
-    // Cálculos de Sol y Luna usando la librería SunCalc
-    const sunTimes = SunCalc.getTimes(now, lat, lon);
-    const moonTimes = SunCalc.getMoonTimes(now, lat, lon);
-    const moonIllum = SunCalc.getMoonIllumination(now);
+  getAstroData(lat, lon, targetDate = new Date()) {
+    const sunTimes = SunCalc.getTimes(targetDate, lat, lon);
+    const moonTimes = SunCalc.getMoonTimes(targetDate, lat, lon);
+    const moonIllum = SunCalc.getMoonIllumination(targetDate);
 
-    // Posición (acimut en grados) en el momento de salida y puesta
     const sunrisePos = sunTimes.sunrise ? SunCalc.getPosition(sunTimes.sunrise, lat, lon) : null;
     const sunsetPos = sunTimes.sunset ? SunCalc.getPosition(sunTimes.sunset, lat, lon) : null;
     const moonrisePos = moonTimes.rise ? SunCalc.getMoonPosition(moonTimes.rise, lat, lon) : null;
     const moonsetPos = moonTimes.set ? SunCalc.getMoonPosition(moonTimes.set, lat, lon) : null;
 
+    const srDeg = sunrisePos ? this.radToNum(sunrisePos.azimuth) : null;
+    const ssDeg = sunsetPos ? this.radToNum(sunsetPos.azimuth) : null;
+    const mrDeg = moonrisePos ? this.radToNum(moonrisePos.azimuth) : null;
+    const msDeg = moonsetPos ? this.radToNum(moonsetPos.azimuth) : null;
+
     return {
       sunrise: this.formatTime(sunTimes.sunrise),
-      sunriseAz: sunrisePos ? this.radToDeg(sunrisePos.azimuth) : '--',
+      sunriseAz: srDeg !== null ? `${srDeg}°` : '--',
+      sunriseDeg: srDeg,
       sunset: this.formatTime(sunTimes.sunset),
-      sunsetAz: sunsetPos ? this.radToDeg(sunsetPos.azimuth) : '--',
+      sunsetAz: ssDeg !== null ? `${ssDeg}°` : '--',
+      sunsetDeg: ssDeg,
       moonrise: this.formatTime(moonTimes.rise),
-      moonriseAz: moonrisePos ? this.radToDeg(moonrisePos.azimuth) : '--',
+      moonriseAz: mrDeg !== null ? `${mrDeg}°` : '--',
+      moonriseDeg: mrDeg,
       moonset: this.formatTime(moonTimes.set),
-      moonsetAz: moonsetPos ? this.radToDeg(moonsetPos.azimuth) : '--',
+      moonsetAz: msDeg !== null ? `${msDeg}°` : '--',
+      moonsetDeg: msDeg,
       moonPhase: Math.round(moonIllum.fraction * 100) + '%'
     };
   },
@@ -31,9 +36,8 @@ const Astro = {
     return dateObj.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
   },
 
-  // Convierte el ángulo de SunCalc a brújula estándar (0° Norte, 90° Este, 180° Sur, 270° Oeste)
-  radToDeg(rad) {
-    let deg = (rad * 180 / Math.PI) + 180;
-    return Math.round(deg % 360) + '°';
+  radToNum(rad) {
+    const deg = (rad * 180 / Math.PI) + 180;
+    return Math.round(deg % 360);
   }
 };
