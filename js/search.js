@@ -2,7 +2,7 @@ const Search = {
   async findHitos(lat, lon, radiusKm) {
     const radiusMeters = radiusKm * 1000;
 
-    // Usamos 'nw' (nodos y polígonos/edificios) en lugar de 'nwr' para evitar relaciones gigantes como líneas de tren (FFCC) o carreteras
+    // Consulta limpia: incluye ruinas, monasterios, castillos y edificios abandonados AUNQUE no tengan nombre escrito
     const query = `
       [out:json][timeout:25];
       (
@@ -71,7 +71,7 @@ const Search = {
       ) return;
 
       const name = tags.name || tags['name:es'] || this.guessName(tags);
-      if (!name || name === 'Hito catalogado') return;
+      if (!name) return;
 
       const category = this.classify(tags, name);
       const distance = this.calcDistanceKm(originLat, originLon, hLat, hLon);
@@ -161,11 +161,15 @@ const Search = {
   },
 
   guessName(tags) {
-    if (tags.abandoned === 'yes' || tags.ruins === 'yes' || tags['abandoned:building']) return 'Edificio / Ruina abandonada';
-    if (tags.historic === 'chapel') return 'Ermita';
-    if (tags.historic === 'monastery') return 'Monasterio / Convento';
-    if (tags.historic === 'castle') return 'Castillo / Fortaleza';
-    return 'Hito catalogado';
+    if (tags.historic === 'monastery') return 'Monasterio / Convento (Sin nombre en mapa)';
+    if (tags.abandoned === 'yes' || tags.ruins === 'yes' || tags['abandoned:building'] || tags.building === 'ruins') {
+      return 'Edificio / Ruina abandonada (Sin nombre)';
+    }
+    if (tags.historic === 'chapel') return 'Ermita (Sin nombre)';
+    if (tags.historic === 'castle' || tags.historic === 'fort') return 'Castillo / Fortaleza (Sin nombre)';
+    if (tags.historic === 'tower') return 'Torre / Atalaya (Sin nombre)';
+    if (tags.historic === 'manor') return 'Hacienda / Casa señorial (Sin nombre)';
+    return null;
   },
 
   calcDistanceKm(lat1, lon1, lat2, lon2) {
