@@ -4,7 +4,7 @@ const Geocoder = {
     const p = 'https:/' + '/';
     const cleanQ = query.trim();
 
-    // Si el usuario pega coordenadas directamente (ej: 37.4512, -5.6310)
+    // Si pegas coordenadas directamente (ej: 37.4512, -5.6310)
     const coordMatch = cleanQ.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
     if (coordMatch) {
       return [{
@@ -18,8 +18,14 @@ const Geocoder = {
       ? MapController.map.getCenter()
       : { lat: 37.47, lng: -5.64 };
 
-    // 1. Photon API (indexa topónimos rurales, cortijos, haciendas y ermitas priorizando la zona donde miras en el mapa)
-    const photonUrl = `${p}photon.komoot` + `.io/api/?q=${encodeURIComponent(cleanQ)}&lat=${center.lat}&lon=${center.lng}&limit=6`;
+    // 1. Nominatim limitado estrictamente a ESPAÑA (countrycodes=es)
+    const osmUrl = `${p}nominatim.openstreetmap` + `.org/search?format=json&countrycodes=es&q=${encodeURIComponent(cleanQ)}&limit=6&addressdetails=1`;
+    const osmPromise = fetch(osmUrl, { headers: { 'Accept-Language': 'es' } })
+      .then(r => r.json())
+      .catch(() => []);
+
+    // 2. Photon filtrado por cuadro geográfico de España (bbox) y priorizando cercanía al mapa
+    const photonUrl = `${p}photon.komoot` + `.io/api/?q=${encodeURIComponent(cleanQ)}&lat=${center.lat}&lon=${center.lng}&bbox=-9.5,35.8,4.5,43.8&limit=6`;
     const photonPromise = fetch(photonUrl)
       .then(r => r.json())
       .then(data => {
@@ -37,21 +43,12 @@ const Geocoder = {
       })
       .catch(() => []);
 
-    // 2. Nominatim (OpenStreetMap)
-    const osmUrl = `${p}nominatim.openstreetmap` + `.org/search?format=json&q=${encodeURIComponent(cleanQ)}&limit=5&addressdetails=1`;
-    const osmPromise = fetch(osmUrl, { headers: { 'Accept-Language': 'es' } })
-      .then(r => r.json())
-      .catch(() => []);
+    const [osmResults, photonResults] = await Promise.all([osmPromise, photonPromise]);
 
-    const [photonResults, osmResults] = await Promise.all([photonPromise, osmPromise]);
-
-    // Combinar evitando duplicados muy cercanos
-    const combined = [...photonResults];
-    osmResults.forEach(osm => {
-      const oLat = parseFloat(osm.lat);
-      const oLon = parseFloat(osm.lon);
-      const exists = combined.some(c => Math.abs(c.lat - oLat) < 0.005 && Math.abs(c.lon - oLon) < 0.005);
-      if (!exists) combined.push(osm);
+    const combined = [...osmResults];
+    photonResults.forEach(ph => {
+      const exists = combined.some(c => Math.abs(parseFloat(c.lat) - ph.lat) < 0.005 && Math.abs(parseFloat(c.lon) - ph.lon) < 0.005);
+      if (!exists) combined.push(ph);
     });
 
     return combined.slice(0, 8);

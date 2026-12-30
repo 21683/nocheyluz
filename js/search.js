@@ -2,7 +2,7 @@ const Search = {
   async findHitos(lat, lon, radiusKm) {
     const radiusMeters = radiusKm * 1000;
 
-    // Incluye landuse=religious (donde suelen etiquetar conventos/monasterios en España) y edificios singulares
+    // Recuperamos historic~"building|yes" y disused:amenity para cazar edificios históricos como el Convento de los Frailes
     const query = `
       [out:json][timeout:25];
       (
@@ -10,10 +10,11 @@ const Search = {
         nwr["disused"="yes"]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
         nwr["ruins"="yes"]["historic"!="archaeological_site"]["highway"!~"."]["natural"!~"."](around:${radiusMeters},${lat},${lon});
         nwr["abandoned:building"]["abandoned:building"!~"house|residential"](around:${radiusMeters},${lat},${lon});
+        nwr["disused:amenity"](around:${radiusMeters},${lat},${lon});
         nwr["building"~"ruins|monastery|chapel|castle"](around:${radiusMeters},${lat},${lon});
         nwr["landuse"="religious"](around:${radiusMeters},${lat},${lon});
         nwr["railway"~"abandoned|disused"]["building"!~""](around:${radiusMeters},${lat},${lon});
-        nwr["historic"~"ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge"](around:${radiusMeters},${lat},${lon});
+        nwr["historic"~"ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge|building|yes"](around:${radiusMeters},${lat},${lon});
         nwr["historic"="tower"]["tower:type"!~"lighting|communication|power"](around:${radiusMeters},${lat},${lon});
         nwr["amenity"~"place_of_worship|monastery"](around:${radiusMeters},${lat},${lon});
         nwr["man_made"~"windmill|watermill|lighthouse|chimney"](around:${radiusMeters},${lat},${lon});
@@ -60,7 +61,6 @@ const Search = {
 
       const tags = el.tags || {};
 
-      // Permitimos landuse=religious, pero excluimos el resto de parcelas, vías, ferrocarriles activos, negocios y hoteles
       if (
         tags.highway || (tags.landuse && tags.landuse !== 'religious') ||
         tags.natural || tags.waterway || tags.boundary || tags.place ||
@@ -143,9 +143,9 @@ const Search = {
     if (
       tags.abandoned === 'yes' || tags.disused === 'yes' || tags.ruins === 'yes' ||
       tags['abandoned:building'] || tags['ruins:building'] || tags.building === 'ruins' ||
-      tags.historic === 'ruins' || lowName.includes('ruina') || lowName.includes('abandonad') ||
-      lowName.includes('hacienda') || lowName.includes('cortijo') || lowName.includes('fábrica') ||
-      lowName.includes('molino') || lowName.includes('estación') || lowName.includes('vehículo')
+      tags['disused:amenity'] || tags.historic === 'ruins' || lowName.includes('ruina') ||
+      lowName.includes('abandonad') || lowName.includes('hacienda') || lowName.includes('cortijo') ||
+      lowName.includes('fábrica') || lowName.includes('molino') || lowName.includes('estación')
     ) {
       return { type: 'abandoned', subType: 'ruins', label: '🏚️ Ruina / Hacienda / Cortijo' };
     }
@@ -167,16 +167,16 @@ const Search = {
   },
 
   guessName(tags) {
-    if (tags.historic === 'monastery' || tags.building === 'monastery' || tags.landuse === 'religious') {
+    if (tags.historic === 'monastery' || tags.building === 'monastery' || tags.landuse === 'religious' || tags['disused:amenity'] === 'monastery') {
       return 'Monasterio / Convento (Sin nombre en mapa)';
     }
-    if (tags.abandoned === 'yes' || tags.ruins === 'yes' || tags['abandoned:building'] || tags.building === 'ruins') {
+    if (tags.abandoned === 'yes' || tags.ruins === 'yes' || tags['abandoned:building'] || tags.building === 'ruins' || tags['disused:amenity']) {
       return 'Edificio / Ruina abandonada (Sin nombre)';
     }
     if (tags.historic === 'chapel' || tags.building === 'chapel') return 'Ermita (Sin nombre)';
     if (tags.historic === 'castle' || tags.historic === 'fort' || tags.building === 'castle') return 'Castillo / Fortaleza (Sin nombre)';
     if (tags.historic === 'tower') return 'Torre / Atalaya (Sin nombre)';
-    if (tags.historic === 'manor') return 'Hacienda / Casa señorial (Sin nombre)';
+    if (tags.historic === 'manor' || tags.historic === 'building') return 'Edificio histórico / Hacienda (Sin nombre)';
     return null;
   },
 
