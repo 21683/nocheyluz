@@ -4,7 +4,7 @@ const MapController = {
   hitoMarkers: [],
   currentPin: null,
   is3D: true,
-  mapMode: 0, // 0: Satélite PNOA Híbrido, 1: Topográfico IGN, 2: Mapa Noche xxxxxxxxxxxxxx
+  mapMode: 0, // 0: Satélite PNOA Híbrido, 1: Topográfico IGN, 2: Mapa Noche 
 
   init() {
     this.map = new maplibregl.Map({
@@ -16,10 +16,14 @@ const MapController = {
       bearing: 0
     });
 
-    this.map.on('load', () => {
+        this.map.on('load', () => {
       document.getElementById('map').classList.add('satellite-mode');
       this.setupRadiusLayer();
       this.setupAstroLayer();
+      // Activar relieve 3D real de montañas y cerros
+      if (this.map.getSource('terrain-dem')) {
+        this.map.setTerrain({ source: 'terrain-dem', exaggeration: 1.5 });
+      }
     });
 
     this.map.on('click', (e) => {
@@ -209,9 +213,12 @@ const MapController = {
     document.getElementById('status-msg').textContent = `📍 Mostrando: ${hito.name} (${hito.distance} km)`;
   },
 
-  toggle3D() {
+    toggle3D() {
     this.is3D = !this.is3D;
-    this.map.easeTo({ pitch: this.is3D ? 55 : 0, duration: 500 });
+    if (this.map.getSource('terrain-dem')) {
+      this.map.setTerrain(this.is3D ? { source: 'terrain-dem', exaggeration: 1.5 } : null);
+    }
+    this.map.easeTo({ pitch: this.is3D ? 60 : 0, duration: 500 });
     return this.is3D;
   },
 

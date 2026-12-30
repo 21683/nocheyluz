@@ -45,14 +45,22 @@ const CONFIG = {
         maxzoom: 19,
         attribution: '© OpenStreetMap'
       },
-      'light-tiles': {
+          'light-tiles': {
         type: 'raster',
         tiles: [P_URL + LIGHT_POLL],
         tileSize: 256,
         maxzoom: 8,
         attribution: '© NASA Black Marble (Contaminación Lumínica)'
+      },
+      'terrain-dem': {
+        type: 'raster-dem',
+        tiles: [P_URL + 's3.amazonaws' + '.c' + 'om/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+        encoding: 'terrarium',
+        tileSize: 256,
+        maxzoom: 15
       }
     },
+
     layers: [
       {
         id: 'pnoa-layer',
