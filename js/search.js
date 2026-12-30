@@ -2,20 +2,22 @@ const Search = {
   async findHitos(lat, lon, radiusKm) {
     const radiusMeters = radiusKm * 1000;
 
-    // Consulta optimizada y rápida a OpenStreetMap (evita timeouts en radios grandes)
+    // Consulta limpia: prohibido traer carreteras (highway), parcelas (landuse), sierras (natural) o ríos (waterway)
     const query = `
       [out:json][timeout:25];
       (
-        nwr["abandoned"="yes"]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
-        nwr["disused"="yes"]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
-        nwr["ruins"="yes"]["historic"!="archaeological_site"](around:${radiusMeters},${lat},${lon});
+        nwr["abandoned"="yes"]["highway"!~"."]["landuse"!~"."]["natural"!~"."]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
+        nwr["disused"="yes"]["highway"!~"."]["landuse"!~"."]["natural"!~"."]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
+        nwr["ruins"="yes"]["historic"!="archaeological_site"]["highway"!~"."]["natural"!~"."](around:${radiusMeters},${lat},${lon});
         nwr["abandoned:building"]["abandoned:building"!~"house|residential"](around:${radiusMeters},${lat},${lon});
         nwr["building"="ruins"](around:${radiusMeters},${lat},${lon});
+        nwr["railway"~"abandoned|disused"]["building"!~""](around:${radiusMeters},${lat},${lon});
+        nwr["abandoned:amenity"](around:${radiusMeters},${lat},${lon});
         nwr["historic"~"^(ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge)$"](around:${radiusMeters},${lat},${lon});
         nwr["historic"="tower"]["tower:type"!~"lighting|communication|power"](around:${radiusMeters},${lat},${lon});
         nwr["amenity"~"^(place_of_worship|monastery)$"](around:${radiusMeters},${lat},${lon});
         nwr["man_made"~"^(windmill|watermill|lighthouse|chimney)$"](around:${radiusMeters},${lat},${lon});
-        nwr["name"~"Castillo|Monasterio|Hacienda|Cortijo|Ermita|Convento|Torre|Atalaya|Ruina|Molino|Bodega|Fábrica|Acueducto|Santuario|Alhonoz|Frailes",i](around:${radiusMeters},${lat},${lon});
+        nwr["name"~"Castillo|Monasterio|Hacienda|Cortijo|Ermita|Convento|Torre|Atalaya|Ruina|Molino|Bodega|Fábrica|Acueducto|Santuario|Estación|Alhonoz|Frailes",i]["highway"!~"."]["landuse"!~"."]["natural"!~"."]["waterway"!~"."]["boundary"!~"."](around:${radiusMeters},${lat},${lon});
       );
       out center tags;
     `;
@@ -24,11 +26,10 @@ const Search = {
       method: 'POST',
       body: 'data=' + encodeURIComponent(query)
     }).then(r => {
-      if (!r.ok) throw new Error('Overpass ocupado');
+      if (!r.ok) throw new Error('Servidor ocupado');
       return r.json();
     }).catch(() => ({ elements: [] }));
 
-    // Consulta paralela a Wikipedia Geolocalizada (rápida y fiable)
     const wikiPromise = this.fetchWikiGeo(lat, lon, Math.min(radiusMeters, 10000));
 
     const [osmData, wikiPlaces] = await Promise.all([osmPromise, wikiPromise]);
@@ -59,23 +60,16 @@ const Search = {
 
       const tags = el.tags || {};
 
-      // Excluir ruido urbano, tumbas, necrópolis, yacimientos rasos y antenas
+      // Doble barrera de seguridad contra vías, parcelas, tumbas y ruido urbano
       if (
+        tags.highway || tags.landuse || tags.natural || tags.waterway || tags.boundary ||
         tags.power || tags['tower:type'] === 'lighting' || tags['tower:type'] === 'communication' ||
         tags.historic === 'archaeological_site' || tags.historic === 'tomb' || tags.historic === 'wayside_cross' ||
-        tags.cemetery || tags.landuse === 'cemetery' || tags.landuse === 'residential' ||
-        tags.amenity === 'parking' || tags.shop
+        tags.cemetery || tags.amenity === 'parking' || tags.shop
       ) return;
 
       const name = tags.name || tags['name:es'] || this.guessName(tags);
       if (!name || name === 'Hito catalogado') return;
-
-      const lowName = name.toLowerCase();
-      if (
-        lowName.includes('tumba') || lowName.includes('necrópolis') || lowName.includes('yacimiento') ||
-        lowName.includes('canterones') || lowName.includes('castellares') || lowName.includes('villa romana') ||
-        lowName.includes('cementerio') || lowName.includes('tanatorio')
-      ) return;
 
       const category = this.classify(tags, name);
       const distance = this.calcDistanceKm(originLat, originLon, hLat, hLon);
@@ -97,13 +91,6 @@ const Search = {
     });
 
     wikiPlaces.forEach(wp => {
-      const lowName = wp.title.toLowerCase();
-      if (
-        lowName.includes('tumba') || lowName.includes('necrópolis') || lowName.includes('yacimiento') ||
-        lowName.includes('canterones') || lowName.includes('castellares') || lowName.includes('museo') ||
-        lowName.includes('ayuntamiento') || lowName.includes('estación de')
-      ) return;
-
       const distance = this.calcDistanceKm(originLat, originLon, wp.lat, wp.lon);
       const cat = this.classify({}, wp.title);
 
@@ -117,12 +104,12 @@ const Search = {
         label: cat.label,
         locality: 'Documentado en Wikipedia',
         elevation: 'Ver relieve en mapa',
-        access: 'Comprobar acceso por camino en vista Satélite PNOA',
+        access: 'Comprobar acceso en vista Satélite PNOA',
         description: 'Monumento o enclave documentado.'
       });
     });
 
-    // Ordenar por distancia y agrupar puntos a menos de 150m para evitar duplicados
+    // Ordenar por distancia y agrupar puntos a menos de 150m
     candidates.sort((a, b) => a.distance - b.distance);
     const filtered = [];
 
@@ -137,10 +124,10 @@ const Search = {
   },
 
   formatAccess(tags) {
-    if (tags.access === 'private' || tags.access === 'no') return '⚠️ Acceso privado / restringido (ver desde exterior)';
-    if (tags.surface === 'unpaved' || tags.surface === 'dirt' || tags.highway === 'track') return '🚙 Acceso por carril de tierra / pista rural';
+    if (tags.access === 'private' || tags.access === 'no') return '⚠️ Acceso privado / restringido';
+    if (tags.surface === 'unpaved' || tags.surface === 'dirt' || tags.highway === 'track') return '🚙 Carril de tierra / pista rural';
     if (tags.access === 'yes' || tags.access === 'permissive') return '✅ Acceso libre / público';
-    return '🛣️ Comprobar último tramo en vista Satélite PNOA';
+    return '🛣️ Comprobar último tramo en Satélite PNOA';
   },
 
   classify(tags, name = '') {
@@ -149,9 +136,10 @@ const Search = {
       tags.abandoned === 'yes' || tags.disused === 'yes' || tags.ruins === 'yes' ||
       tags['abandoned:building'] || tags['ruins:building'] || tags.building === 'ruins' ||
       tags.historic === 'ruins' || lowName.includes('ruina') || lowName.includes('abandonad') ||
-      lowName.includes('hacienda') || lowName.includes('cortijo') || lowName.includes('fábrica') || lowName.includes('molino')
+      lowName.includes('hacienda') || lowName.includes('cortijo') || lowName.includes('fábrica') ||
+      lowName.includes('molino') || lowName.includes('estación') || lowName.includes('vehículo')
     ) {
-      return { type: 'abandoned', label: '🏚️ Ruina / Hacienda / Cortijo' };
+      return { type: 'abandoned', label: '🏚️ Ruina / Hacienda / Abandonado' };
     }
     if (tags.historic === 'castle' || tags.historic === 'fort' || lowName.includes('castillo') || lowName.includes('alcázar') || lowName.includes('torre') || lowName.includes('atalaya')) {
       return { type: 'historic', label: '🏰 Castillo / Fortaleza' };

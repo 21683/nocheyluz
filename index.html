@@ -53,13 +53,14 @@
         <label for="radius-slider">Radio: <strong id="radius-value">15</strong> km</label>
         <input type="range" id="radius-slider" min="1" max="100" value="15">
       </div>
-      
       <div class="dock-buttons">
+        <button id="btn-open-filters" class="icon-btn" style="width:46px; height:44px; flex:0 0 auto;" title="Filtros Excluir / Incluir">⚙️</button>
         <button id="btn-search" class="btn-primary">🔍 Buscar Hitos</button>
         <button id="btn-results" class="btn-secondary hidden">
-          📋 Resultados (<span id="results-count">0</span>)
+          📋 (<span id="results-count">0</span>)
         </button>
       </div>
+
       <p id="status-msg" class="status-text">Toca el mapa para poner el pin de inicio</p>
     </section>
   </main>
@@ -142,6 +143,34 @@
       <button type="submit" class="btn-primary" style="margin-bottom:24px;">💾 Guardar Hito en el Mapa</button>
     </form>
   </section>
+  <!-- PANTALLA 6: FILTROS EXCLUIR / INCLUIR -->
+  <section id="screen-filters" class="screen hidden">
+    <header class="panel-header">
+      <button id="btn-close-filters" class="btn-back">← Mapa</button>
+      <h2>Filtros de Búsqueda</h2>
+      <button id="btn-apply-filters" class="btn-back-alt" style="background:var(--accent); color:#000; font-weight:800;">Aplicar</button>
+    </header>
+
+    <div class="detail-container">
+      <div class="info-box">
+        <div class="filter-group-header">
+          <h4 style="margin:0;">🚫 Excluir (Quitar ruido)</h4>
+          <button type="button" id="btn-add-exclude" class="btn-add-term">+ Otros</button>
+        </div>
+        <p class="hito-meta" style="margin-bottom:10px;">Los términos marcados NO saldrán en los resultados.</p>
+        <div id="exclude-chips-box" class="chips-grid"></div>
+      </div>
+
+      <div class="info-box">
+        <div class="filter-group-header">
+          <h4 style="margin:0;">✅ Incluir (Solo lo marcado)</h4>
+          <button type="button" id="btn-add-include" class="btn-add-term">+ Otros</button>
+        </div>
+        <p class="hito-meta" style="margin-bottom:10px;">Si desmarcas todos, muestra todo lo bueno. Si marcas alguno, filtra solo por esos.</p>
+        <div id="include-chips-box" class="chips-grid"></div>
+      </div>
+    </div>
+  </section>
 
   <!-- PANTALLA 5: EMERGENCIA SOS -->
   <section id="screen-sos" class="screen hidden">
@@ -196,9 +225,11 @@
         await loadScript('js/map.js');
         await loadScript('js/ui.js');
         await loadScript('js/sos.js');
+        await loadScript('js/filters.js');
         UI.init();
         SOS.init();
         Community.init();
+        Filters.init();
       } catch (e) {
         document.getElementById('status-msg').textContent = 'Error cargando motor: ' + e.message;
       }

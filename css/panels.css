@@ -342,3 +342,64 @@
 .sos-wa { background: #16a34a; color: #fff; }
 .sos-sms { background: #2563eb; color: #fff; }
 .sos-112 { background: #dc2626; color: #fff; }
+
+/* Pantalla de Filtros Personalizados (Excluir / Incluir) */
+#screen-filters {
+  background: var(--bg-dark);
+  display: flex;
+  flex-direction: column;
+  z-index: 26;
+}
+
+.filter-group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.btn-add-term {
+  background: rgba(245, 158, 11, 0.2);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.chips-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-check-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.filter-check-item.checked {
+  background: rgba(245, 158, 11, 0.18);
+  border-color: var(--accent);
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+.filter-check-item input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+

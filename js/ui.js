@@ -113,7 +113,6 @@ const UI = {
 
     const radius = parseInt(document.getElementById('radius-slider').value, 10);
     const statusMsg = document.getElementById('status-msg');
-    const btnResults = document.getElementById('btn-results');
 
     statusMsg.textContent = `Filtrando hitos fotogénicos en ${radius} km...`;
 
@@ -123,17 +122,31 @@ const UI = {
         ? Community.getInRadius(MapController.currentPin.lat, MapController.currentPin.lon, radius)
         : [];
 
-      this.allHitos = [...commHitos, ...publicHitos].sort((a, b) => a.distance - b.distance);
-      MapController.plotHitos(this.allHitos);
-
-      document.getElementById('results-count').textContent = this.allHitos.length;
-      document.getElementById('results-badge').textContent = this.allHitos.length;
-      btnResults.classList.remove('hidden');
-
-      statusMsg.textContent = `¡Listo! ${this.allHitos.length} hitos relevantes. Pulsa "Resultados".`;
+      this.rawHitos = [...commHitos, ...publicHitos].sort((a, b) => a.distance - b.distance);
+      this.applyLiveFilters();
     } catch (err) {
       statusMsg.textContent = 'Error al buscar. Inténtalo de nuevo en unos segundos.';
       console.error(err);
+    }
+  },
+
+  applyLiveFilters() {
+    const statusMsg = document.getElementById('status-msg');
+    const btnResults = document.getElementById('btn-results');
+
+    this.allHitos = (typeof Filters !== 'undefined')
+      ? Filters.filterList(this.rawHitos || [])
+      : (this.rawHitos || []);
+
+    MapController.plotHitos(this.allHitos);
+
+    document.getElementById('results-count').textContent = this.allHitos.length;
+    document.getElementById('results-badge').textContent = this.allHitos.length;
+    btnResults.classList.remove('hidden');
+
+    statusMsg.textContent = `¡Listo! ${this.allHitos.length} hitos cribados. Pulsa "Resultados".`;
+    if (document.getElementById('screen-results').classList.contains('active')) {
+      this.renderResultsList();
     }
   },
 
