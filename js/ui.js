@@ -2,9 +2,23 @@ const UI = {
   allHitos: [],
   currentFilter: 'all',
 
-  init() {
+   init() {
+    this.initSplash();
     MapController.init();
     this.bindEvents();
+  },
+
+  initSplash() {
+    const splash = document.getElementById('splash-screen');
+    if (!splash) return;
+
+    const closeSplash = () => {
+      splash.classList.add('fade-out');
+      setTimeout(() => splash.remove(), 950);
+    };
+
+    splash.addEventListener('click', closeSplash);
+    setTimeout(closeSplash, 3800);
   },
 
   bindEvents() {

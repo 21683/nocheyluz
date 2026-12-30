@@ -1,0 +1,110 @@
+/* Pantalla de bienvenida cinemática Lightpainting */
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #050811;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  transition: opacity 0.9s ease, visibility 0.9s ease;
+  cursor: pointer;
+}
+
+.splash-screen.fade-out {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Imagen nocturna de edificio iluminado con movimiento lento */
+.splash-bg {
+  position: absolute;
+  inset: -4%;
+  background-image:
+    linear-gradient(to bottom, rgba(5, 8, 17, 0.45), rgba(5, 8, 17, 0.85)),
+    url('https://wikimedia.org');
+  background-size: cover;
+  background-position: center;
+  animation: splashZoom 5s ease-out forwards;
+  filter: contrast(115%) saturate(120%);
+}
+
+@keyframes splashZoom {
+  0% { transform: scale(1.08); }
+  100% { transform: scale(1.0); }
+}
+
+.splash-center {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  padding: 0 20px;
+}
+
+/* Letras "NOCHE" grandes y semitransparentes */
+.splash-noche {
+  font-size: clamp(3.4rem, 13vw, 6.2rem);
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  color: rgba(255, 255, 255, 0.34);
+  text-transform: uppercase;
+  text-shadow: 0 0 30px rgba(56, 189, 248, 0.35);
+  animation: fadeInNoche 1.2s ease-out forwards;
+  margin-left: 0.22em;
+}
+
+@keyframes fadeInNoche {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+/* Frase "Y LUZ" creciendo como pintada con luz */
+.splash-yluz-wrap {
+  margin-top: -6px;
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 0;
+  border-right: 3px solid #fde047;
+  animation: lightPaintReveal 2.1s cubic-bezier(0.25, 1, 0.5, 1) 0.7s forwards,
+             cursorFade 0.4s ease 2.9s forwards;
+}
+
+.splash-yluz {
+  font-size: clamp(2.1rem, 8.5vw, 4rem);
+  font-weight: 800;
+  letter-spacing: 0.32em;
+  color: #fef08a;
+  text-transform: uppercase;
+  text-shadow:
+    0 0 12px rgba(250, 204, 21, 0.95),
+    0 0 28px rgba(245, 158, 11, 0.85),
+    0 0 50px rgba(245, 158, 11, 0.6);
+  margin-left: 0.32em;
+}
+
+@keyframes lightPaintReveal {
+  0% { width: 0; opacity: 0.4; }
+  100% { width: 100%; opacity: 1; }
+}
+
+@keyframes cursorFade {
+  to { border-right-color: transparent; }
+}
+
+/* Firma discreta abajo en el centro */
+.splash-author {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  z-index: 2;
+  font-size: 0.82rem;
+  letter-spacing: 1.5px;
+  color: rgba(255, 255, 255, 0.55);
+  font-weight: 500;
+}
