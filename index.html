@@ -22,13 +22,40 @@
   <link rel="stylesheet" href="css/splash.css">
 </head>
 <body>
+
   <!-- ANIMACIÓN DE ENTRADA LIGHTPAINTING -->
   <div id="splash-screen" class="splash-screen" title="Toca para entrar">
     <div class="splash-bg"></div>
     <div class="splash-center">
       <div class="splash-noche">NOCHE</div>
-      <div class="splash-yluz-wrap">
-        <span class="splash-yluz">Y LUZ</span>
+      <div class="fire-pen-box">
+        <svg class="fire-svg" viewBox="0 0 360 110">
+          <defs>
+            <filter id="fire-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="4" result="blur1" />
+              <feGaussianBlur stdDeviation="10" result="blur2" />
+              <feMerge>
+                <feMergeNode in="blur2" />
+                <feMergeNode in="blur1" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- Trazo manuscrito fluido de "y luz" -->
+          <path id="yluz-path" class="fire-stroke" filter="url(#fire-glow)"
+            d="M 45,42 C 50,65 62,65 68,42 L 60,88 C 56,102 42,102 46,86 C 52,72 85,58 115,48
+               C 135,40 148,15 142,15 C 134,15 128,68 144,68 C 158,68 166,44 166,44
+               C 164,68 182,68 190,44 C 188,68 202,68 214,54
+               C 228,44 252,44 252,44 L 222,68 C 222,68 258,68 285,66" />
+          <!-- Punta incandescente con chispas -->
+          <g id="fire-tip" class="fire-tip">
+            <circle r="7" fill="#ffedd5" filter="url(#fire-glow)" />
+            <circle r="3.5" fill="#ffffff" />
+            <circle cx="-6" cy="-5" r="1.8" fill="#fbbf24" class="spark s1" />
+            <circle cx="-8" cy="6" r="1.5" fill="#f97316" class="spark s2" />
+            <circle cx="4" cy="-7" r="1.6" fill="#fde047" class="spark s3" />
+          </g>
+        </svg>
       </div>
     </div>
     <div class="splash-author">@joseramonreyesjurado</div>
