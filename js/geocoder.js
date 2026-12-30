@@ -18,8 +18,8 @@ const Geocoder = {
       ? MapController.map.getCenter()
       : { lat: 37.47, lng: -5.64 };
 
-    // 2. Nomenclátor Oficial del IGN España (el mismo que te sacó [IGN], ahora ordenado por distancia)
-    const ignPromise = this.searchIGNDirect(cleanQ, center);
+    // 2. Servicio Oficial JSONP del IGN España (CartoCiudad - cero bloqueos CORS en navegador y móvil)
+    const ignPromise = this.searchIGNJsonp(cleanQ, center);
 
     // 3. Overpass por nombre en 80 km alrededor de tu mapa
     const overpassPromise = this.searchOverpassByName(cleanQ, center.lat, center.lng);
@@ -49,41 +49,56 @@ const Geocoder = {
     return combined.slice(0, 8);
   },
 
-  async searchIGNDirect(cleanQ, center) {
-    try {
+  searchIGNJsonp(cleanQ, center) {
+    return new Promise((resolve) => {
       const p = 'https:/' + '/';
-      const words = cleanQ.split(/\s+/).filter(w => w.length > 3 && !['hacienda', 'cortijo', 'castillo', 'ermita', 'monasterio', 'convento', 'ruinas'].includes(w.toLowerCase()));
-      const term = words.length > 0 ? words[words.length - 1] : cleanQ;
+      const cbName = 'ignCb_' + Math.floor(Math.random() * 1000000);
+      const script = document.createElement('script');
 
-      const ignUrl = `${p}www.ign` + `.es/wfs-inspire/ngbe?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=gn:NamedPlace&COUNT=40&OUTPUTFORMAT=application/json&CQL_FILTER=spelling%20ILIKE%20'%25${encodeURIComponent(term)}%25'`;
-      const res = await fetch(ignUrl);
-      const data = await res.json();
-      if (!data.features) return [];
+      const timer = setTimeout(() => {
+        delete window[cbName];
+        if (script.parentNode) script.parentNode.removeChild(script);
+        resolve([]);
+      }, 6000);
 
-      return data.features.map(f => {
-        const coords = f.geometry && f.geometry.coordinates;
-        const props = f.properties || {};
-        const title = props.spelling || term;
-        const muni = props.municipality || props.province || 'Topográfico IGN';
-        const lat = coords ? coords[1] : null;
-        const lon = coords ? coords[0] : null;
-        const dist = (lat && lon && typeof Search !== 'undefined')
-          ? Search.calcDistanceKm(center.lat, center.lng, lat, lon)
-          : 9999;
+      window[cbName] = (data) => {
+        clearTimeout(timer);
+        delete window[cbName];
+        if (script.parentNode) script.parentNode.removeChild(script);
 
-        return {
-          display_name: `🗺️ [IGN] ${title} (${muni}) — ${dist} km`,
-          lat: lat,
-          lon: lon,
-          dist: dist
-        };
-      })
-      .filter(i => i.lat && i.lon)
-      .sort((a, b) => a.dist - b.dist)
-      .slice(0, 5);
-    } catch {
-      return [];
-    }
+        if (!Array.isArray(data)) return resolve([]);
+
+        const mapped = data.map(item => {
+          const lat = parseFloat(item.lat);
+          const lon = parseFloat(item.lng || item.lon);
+          const title = item.address || item.name || cleanQ;
+          const muni = item.muni || item.province || 'España';
+          const dist = (!isNaN(lat) && !isNaN(lon) && typeof Search !== 'undefined')
+            ? Search.calcDistanceKm(center.lat, center.lng, lat, lon)
+            : 9999;
+
+          return {
+            display_name: `🗺️ [IGN] ${title} (${muni}) — ${dist} km`,
+            lat: lat,
+            lon: lon,
+            dist: dist
+          };
+        })
+        .filter(i => !isNaN(i.lat) && !isNaN(i.lon))
+        .sort((a, b) => a.dist - b.dist)
+        .slice(0, 6);
+
+        resolve(mapped);
+      };
+
+      script.src = `${p}www.cartociudad` + `.es/geocoder/api/geocoder/candidatesJsonp?q=${encodeURIComponent(cleanQ)}&limit=15&callback=${cbName}`;
+      script.onerror = () => {
+        clearTimeout(timer);
+        delete window[cbName];
+        resolve([]);
+      };
+      document.body.appendChild(script);
+    });
   },
 
   async searchOverpassByName(cleanQ, centerLat, centerLon) {
