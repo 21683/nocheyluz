@@ -19,6 +19,7 @@ const MapController = {
     this.map.on('load', () => {
       document.getElementById('map').classList.add('satellite-mode');
       this.setupRadiusLayer();
+      this.setupAstroLayer();
     });
 
     this.map.on('click', (e) => {
@@ -52,19 +53,31 @@ const MapController = {
       id: 'search-radius-fill',
       type: 'fill',
       source: 'search-radius',
-      paint: {
-        'fill-color': '#f59e0b',
-        'fill-opacity': 0.14
-      }
+      paint: { 'fill-color': '#f59e0b', 'fill-opacity': 0.14 }
     });
 
     this.map.addLayer({
       id: 'search-radius-line',
       type: 'line',
       source: 'search-radius',
+      paint: { 'line-color': '#f59e0b', 'line-width': 2 }
+    });
+  },
+
+  setupAstroLayer() {
+    this.map.addSource('astro-rays', {
+      type: 'geojson',
+      data: { type: 'FeatureCollection', features: [] }
+    });
+
+    this.map.addLayer({
+      id: 'astro-rays-line',
+      type: 'line',
+      source: 'astro-rays',
       paint: {
-        'line-color': '#f59e0b',
-        'line-width': 2
+        'line-color': ['get', 'color'],
+        'line-width': 3.5,
+        'line-dasharray': [2, 1]
       }
     });
   },
@@ -88,12 +101,55 @@ const MapController = {
     });
   },
 
+  // Dibuja 4 líneas de 3 km saliendo del hito: Salida/Puesta Sol (Naranja/Rojo) y Salida/Puesta Luna (Cian/Azul)
+  showAstroRays(hito, astro, dateStr) {
+    UI.showScreen('screen-map');
+    const source = this.map.getSource('astro-rays');
+    if (!source) return;
+
+    const makeRay = (deg, color, label) => {
+      if (deg === null || deg === undefined) return null;
+      const rad = deg * Math.PI / 180;
+      const distKm = 3.0;
+      const dLat = (distKm / 110.574) * Math.cos(rad);
+      const dLon = (distKm / (111.320 * Math.cos(hito.lat * Math.PI / 180))) * Math.sin(rad);
+      return {
+        type: 'Feature',
+        properties: { color, label },
+        geometry: {
+          type: 'LineString',
+          coordinates: [[hito.lon, hito.lat], [hito.lon + dLon, hito.lat + dLat]]
+        }
+      };
+    };
+
+    const features = [
+      makeRay(astro.sunriseDeg, '#facc15', 'Salida Sol'),
+      makeRay(astro.sunsetDeg, '#f97316', 'Puesta Sol'),
+      makeRay(astro.moonriseDeg, '#38bdf8', 'Salida Luna'),
+      makeRay(astro.moonsetDeg, '#818cf8', 'Puesta Luna')
+    ].filter(Boolean);
+
+    source.setData({ type: 'FeatureCollection', features });
+
+    this.map.flyTo({
+      center: [hito.lon, hito.lat],
+      zoom: 15,
+      pitch: 0, // Vista cenital 2D para ver los ángulos exactos de disparo
+      duration: 900
+    });
+    this.is3D = false;
+    document.getElementById('btn-3d').classList.remove('active');
+
+    document.getElementById('status-msg').innerHTML =
+      `🎯 <strong>${dateStr}</strong>: <span style="color:#facc15">━ Sal.Sol</span> <span style="color:#f97316">━ Pue.Sol</span> <span style="color:#38bdf8">━ Sal.Luna</span> <span style="color:#818cf8">━ Pue.Luna</span>`;
+  },
+
   plotHitos(hitos) {
     this.hitoMarkers.forEach(m => m.remove());
     this.hitoMarkers = [];
 
     hitos.forEach(hito => {
-      // Marcador personalizado con pin + etiqueta legible con el nombre
       const wrapper = document.createElement('div');
       wrapper.style.display = 'flex';
       wrapper.style.flexDirection = 'column';

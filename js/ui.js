@@ -181,7 +181,9 @@ const UI = {
   async openDetail(hito) {
     this.showScreen('screen-detail');
     const container = document.getElementById('detail-content');
-    const astro = Astro.getAstroData(hito.lat, hito.lon);
+    const todayStr = new Date().toISOString().split('T')[0];
+    let selectedDate = new Date();
+    let astro = Astro.getAstroData(hito.lat, hito.lon, selectedDate);
     const navUrl = Media.getNavigationUrl(hito.lat, hito.lon);
 
     container.innerHTML = `
@@ -190,8 +192,22 @@ const UI = {
       <span class="detail-tag">${hito.label} • A ${hito.distance} km</span>
 
       <div class="detail-actions-row">
-        <button id="btn-focus-hito-map" class="action-btn-map">🗺️ Ver en el Mapa</button>
-        <a href="${navUrl}" target="_blank" class="action-btn-gps">🧭 Cómo llegar (GPS)</a>
+        <button id="btn-focus-hito-map" class="action-btn-map">🗺️ Ver en Mapa</button>
+        <a href="${navUrl}" target="_blank" class="action-btn-gps">🧭 Cómo llegar</a>
+      </div>
+
+      <div class="info-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:8px;">
+          <h4 style="margin:0;">☀️ Sol y 🌙 Luna (<span id="astro-moon-pct">${astro.moonPhase}</span>)</h4>
+          <input type="date" id="astro-date-picker" value="${todayStr}" style="background:#0b0f19; color:#f59e0b; border:1px solid var(--accent); border-radius:8px; padding:4px 8px; font-size:0.82rem; font-weight:700;">
+        </div>
+        <div class="astro-grid" id="astro-grid-box">
+          <div class="astro-cell"><span>🌅 Salida Sol</span><strong>${astro.sunrise} (${astro.sunriseAz})</strong></div>
+          <div class="astro-cell"><span>🌇 Puesta Sol</span><strong>${astro.sunset} (${astro.sunsetAz})</strong></div>
+          <div class="astro-cell"><span>🌔 Salida Luna</span><strong>${astro.moonrise} (${astro.moonriseAz})</strong></div>
+          <div class="astro-cell"><span>🌘 Puesta Luna</span><strong>${astro.moonset} (${astro.moonsetAz})</strong></div>
+        </div>
+        <button id="btn-show-astro-rays" class="btn-primary" style="width:100%; margin-top:10px; padding:10px; font-size:0.88rem;">🎯 Ver Rayos Sol/Luna en el Mapa</button>
       </div>
 
       <div class="info-box">
@@ -202,23 +218,35 @@ const UI = {
         <div class="info-row"><span>Acceso:</span><strong>${hito.access}</strong></div>
         <p class="hito-meta" style="margin-top:8px; line-height:1.4;">${hito.description}</p>
       </div>
-
-      <div class="info-box">
-        <h4>☀️ Sol y 🌙 Luna Hoy (Luna ${astro.moonPhase})</h4>
-        <div class="astro-grid">
-          <div class="astro-cell"><span>🌅 Salida Sol</span><strong>${astro.sunrise} (${astro.sunriseAz})</strong></div>
-          <div class="astro-cell"><span>🌇 Puesta Sol</span><strong>${astro.sunset} (${astro.sunsetAz})</strong></div>
-          <div class="astro-cell"><span>🌔 Salida Luna</span><strong>${astro.moonrise} (${astro.moonriseAz})</strong></div>
-          <div class="astro-cell"><span>🌘 Puesta Luna</span><strong>${astro.moonset} (${astro.moonsetAz})</strong></div>
-        </div>
-      </div>
     `;
+
+    // Recalcular al cambiar la fecha en el calendario
+    document.getElementById('astro-date-picker').addEventListener('change', (e) => {
+      if (!e.target.value) return;
+      selectedDate = new Date(e.target.value + 'T12:00:00');
+      astro = Astro.getAstroData(hito.lat, hito.lon, selectedDate);
+      document.getElementById('astro-moon-pct').textContent = astro.moonPhase;
+      document.getElementById('astro-grid-box').innerHTML = `
+        <div class="astro-cell"><span>🌅 Salida Sol</span><strong>${astro.sunrise} (${astro.sunriseAz})</strong></div>
+        <div class="astro-cell"><span>🌇 Puesta Sol</span><strong>${astro.sunset} (${astro.sunsetAz})</strong></div>
+        <div class="astro-cell"><span>🌔 Salida Luna</span><strong>${astro.moonrise} (${astro.moonriseAz})</strong></div>
+        <div class="astro-cell"><span>🌘 Puesta Luna</span><strong>${astro.moonset} (${astro.moonsetAz})</strong></div>
+      `;
+    });
+
+    // Pintar los 4 rayos sobre el mapa
+    document.getElementById('btn-show-astro-rays').addEventListener('click', () => {
+      const dateLabel = document.getElementById('astro-date-picker').value || todayStr;
+      MapController.showAstroRays(hito, astro, dateLabel);
+    });
 
     document.getElementById('btn-focus-hito-map').addEventListener('click', () => {
       MapController.focusHito(hito);
     });
 
+    // Cargar todas las fotos (comunidad múltiple, foto única antigua o Wikimedia)
     let photoList = [];
+    if (Array.isArray(hito.customPhotos)) photoList.push(...hito.customPhotos);
     if (hito.customPhoto) photoList.push(hito.customPhoto);
 
     const webPhotos = await Media.fetchPhotos(hito.name, hito.lat, hito.lon);
