@@ -119,7 +119,7 @@ const UI = {
     try {
       const publicHitos = await Search.findHitos(MapController.currentPin.lat, MapController.currentPin.lon, radius);
       const commHitos = (typeof Community !== 'undefined')
-        ? Community.getInRadius(MapController.currentPin.lat, MapController.currentPin.lon, radius)
+        ? await Community.getInRadiusAsync(MapController.currentPin.lat, MapController.currentPin.lon, radius)
         : [];
 
       this.rawHitos = [...commHitos, ...publicHitos].sort((a, b) => a.distance - b.distance);

@@ -1,8 +1,18 @@
+const DB_HOST = 'nocheyluz-default-rtdb.europe-west1.firebasedatabase' + '.app';
+const DB_URL = 'https:/' + '/' + DB_HOST + '/hitos.json';
+
 const Community = {
-  STORAGE_KEY: 'nocheyluz_community_hitos',
+  STORAGE_KEY: 'nocheyluz_community_cache',
+  cloudHitos: [],
   tempPhotoBase64: null,
 
-  init() {
+  async init() {
+    this.loadLocalCache();
+    this.bindEvents();
+    await this.syncFromCloud();
+  },
+
+  bindEvents() {
     const btnOpen = document.getElementById('btn-open-add');
     const btnClose = document.getElementById('btn-close-add');
     const btnUseGps = document.getElementById('add-use-gps');
@@ -36,7 +46,7 @@ const Community = {
       );
     });
 
-    // Comprimir foto seleccionada para guardarla ligera
+    // Comprimir foto para subirla rápida a la nube compartida
     photoInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -45,12 +55,12 @@ const Community = {
         const img = new Image();
         img.onload = () => {
           const canvas = document.createElement('canvas');
-          const maxW = 800;
+          const maxW = 640;
           const scale = Math.min(1, maxW / img.width);
           canvas.width = img.width * scale;
           canvas.height = img.height * scale;
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          this.tempPhotoBase64 = canvas.toDataURL('image/jpeg', 0.72);
+          this.tempPhotoBase64 = canvas.toDataURL('image/jpeg', 0.65);
           document.getElementById('add-photo-preview').innerHTML =
             `<img src="${this.tempPhotoBase64}" class="detail-photo" style="margin-top:8px; height:150px;">`;
         };
@@ -74,14 +84,39 @@ const Community = {
     document.getElementById('community-form').reset();
     document.getElementById('add-photo-preview').innerHTML = '';
 
-    // Si ya hay un pin puesto en el mapa, rellenar sus coordenadas automáticamente
     if (MapController.currentPin) {
       document.getElementById('add-lat').value = MapController.currentPin.lat.toFixed(6);
       document.getElementById('add-lon').value = MapController.currentPin.lon.toFixed(6);
     }
   },
 
-  saveHito() {
+  async syncFromCloud() {
+    try {
+      const res = await fetch(DB_URL);
+      const data = await res.json();
+      if (data && typeof data === 'object') {
+        this.cloudHitos = Object.keys(data).map(key => ({
+          ...data[key],
+          firebaseId: key
+        }));
+        localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.cloudHitos));
+      } else {
+        this.cloudHitos = [];
+      }
+    } catch (e) {
+      console.warn('Sin conexión a nube, usando copia local:', e);
+    }
+  },
+
+  loadLocalCache() {
+    try {
+      this.cloudHitos = JSON.parse(localStorage.getItem(this.STORAGE_KEY)) || [];
+    } catch {
+      this.cloudHitos = [];
+    }
+  },
+
+  async saveHito() {
     const name = document.getElementById('add-name').value.trim();
     const lat = parseFloat(document.getElementById('add-lat').value);
     const lon = parseFloat(document.getElementById('add-lon').value);
@@ -95,6 +130,9 @@ const Community = {
       return;
     }
 
+    const submitBtn = document.querySelector('#community-form button[type="submit"]');
+    if (submitBtn) submitBtn.textContent = '⏳ Subiendo a la nube...';
+
     const accessFull = walkDist ? `${carAccess} (A pie: ${walkDist})` : carAccess;
 
     const newHito = {
@@ -102,41 +140,51 @@ const Community = {
       name: `⭐ ${name}`,
       lat: lat,
       lon: lon,
-      distance: MapController.currentPin
-        ? Search.calcDistanceKm(MapController.currentPin.lat, MapController.currentPin.lon, lat, lon)
-        : 0,
       category: 'community',
       subCategory: catType,
-      label: '⭐ Aporte Comunidad • ' + catType,
+      label: '⭐ Comunidad • ' + catType,
+      locality: 'Aportado por comunidad NocheYLuz',
+      elevation: 'Ver relieve en mapa',
       access: accessFull,
       description: notes || 'Punto verificado por la comunidad NocheYLuz.',
-      customPhoto: this.tempPhotoBase64
+      customPhoto: this.tempPhotoBase64 || null,
+      createdAt: new Date().toISOString()
     };
 
-    const list = this.getAll();
-    list.push(newHito);
-    localStorage.setItem(this.STORAGE_KEY, JSON.stringify(list));
+    try {
+      const res = await fetch(DB_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newHito)
+      });
 
-    alert('¡Hito guardado y añadido al mapa!');
-    UI.showScreen('screen-map');
-    MapController.flyTo(lat, lon, 14);
-    if (MapController.currentPin) {
-      UI.handleSearch(); // Refrescar búsqueda para incluirlo
-    } else {
-      MapController.plotHitos(list);
+      if (!res.ok) throw new Error('Error al guardar en Firebase');
+
+      await this.syncFromCloud();
+      alert('¡Hito compartido en la nube! Ya lo pueden ver todos los colegas.');
+      UI.showScreen('screen-map');
+      MapController.flyTo(lat, lon, 15);
+
+      if (MapController.currentPin) {
+        UI.handleSearch();
+      } else {
+        MapController.plotHitos(this.cloudHitos);
+      }
+    } catch (err) {
+      alert('No se pudo subir a la nube ahora mismo. Revisa tu conexión.');
+      console.error(err);
+    } finally {
+      if (submitBtn) submitBtn.textContent = '💾 Guardar Hito en el Mapa';
     }
   },
 
-  getAll() {
-    try {
-      return JSON.parse(localStorage.getItem(this.STORAGE_KEY)) || [];
-    } catch {
-      return [];
-    }
+  async getInRadiusAsync(lat, lon, radiusKm) {
+    await this.syncFromCloud();
+    return this.getInRadius(lat, lon, radiusKm);
   },
 
   getInRadius(lat, lon, radiusKm) {
-    return this.getAll()
+    return this.cloudHitos
       .map(h => ({
         ...h,
         distance: Search.calcDistanceKm(lat, lon, h.lat, h.lon)
@@ -145,11 +193,10 @@ const Community = {
   },
 
   shareCommunityPack() {
-    const list = this.getAll();
-    if (list.length === 0) return alert('Aún no has guardado ningún hito propio.');
-    const summary = list.map(h => `• ${h.name} (${h.lat.toFixed(5)}, ${h.lon.toFixed(5)}) - ${h.access}`).join('\n');
+    if (this.cloudHitos.length === 0) return alert('Aún no hay hitos compartidos en la nube.');
+    const summary = this.cloudHitos.map(h => `• ${h.name} (${h.lat.toFixed(5)}, ${h.lon.toFixed(5)}) - ${h.access}`).join('\n');
     const p = 'https:/' + '/';
-    const waUrl = `${p}api.whatsapp` + `.c` + `om/send?text=${encodeURIComponent('🌙 Hitos NocheYLuz:\n\n' + summary)}`;
+    const waUrl = `${p}api.whatsapp` + `.c` + `om/send?text=${encodeURIComponent('🌙 Hitos Compartidos en NocheYLuz:\n\n' + summary)}`;
     window.open(waUrl, '_blank');
   }
 };
