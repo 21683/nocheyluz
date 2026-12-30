@@ -104,6 +104,17 @@ const UI = {
       });
     }
 
+    const btnOpenFavs = document.getElementById('btn-open-favs');
+    if (btnOpenFavs) {
+      btnOpenFavs.addEventListener('click', () => {
+        this.currentFilter = 'favorites';
+        document.querySelectorAll('.filter-chip').forEach(c => {
+          c.classList.toggle('active', c.dataset.filter === 'favorites');
+        });
+        this.showScreen('screen-results');
+      });
+    }
+
     document.getElementById('btn-search').addEventListener('click', () => this.handleSearch());
     document.getElementById('btn-results').addEventListener('click', () => this.showScreen('screen-results'));
     document.getElementById('btn-back-to-map').addEventListener('click', () => this.showScreen('screen-map'));
@@ -261,8 +272,10 @@ const UI = {
       MapController.showAstroRays(hito, astro, dateLabel);
     });
 
-    document.getElementById('btn-focus-hito-map').addEventListener('click', () => {
+       document.getElementById('btn-focus-hito-map').addEventListener('click', () => {
       MapController.focusHito(hito);
+    });
+
     const favBtn = document.getElementById('btn-toggle-fav');
     if (favBtn && typeof Favorites !== 'undefined') {
       favBtn.textContent = Favorites.isFavorite(hito) ? '❤️' : '🤍';
@@ -271,8 +284,6 @@ const UI = {
         favBtn.textContent = isNowFav ? '❤️' : '🤍';
       });
     }
-
-    });
 
         if (hito.category === 'community' && hito.firebaseId) {
       const commRow = document.createElement('div');
