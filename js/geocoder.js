@@ -18,7 +18,7 @@ const Geocoder = {
       ? MapController.map.getCenter()
       : { lat: 37.47, lng: -5.64 };
 
-    // 1. Nomenclátor Geográfico Nacional (IGN España) en formato nativo XML/GML
+    // 1. Nomenclátor Geográfico Nacional (IGN España) con puente CORS para funcionar en PC y móvil
     const ignPromise = this.searchIGN(cleanQ, center);
 
     // 2. Nominatim limitado estrictamente a ESPAÑA (countrycodes=es)
@@ -49,14 +49,16 @@ const Geocoder = {
   async searchIGN(cleanQ, center) {
     try {
       const p = 'https:/' + '/';
-      // Extraer palabra clave principal si empieza por Hacienda, Cortijo, etc.
       const words = cleanQ.split(/\s+/).filter(w => w.length > 3 && !['hacienda', 'cortijo', 'castillo', 'ermita', 'monasterio', 'convento', 'ruinas'].includes(w.toLowerCase()));
       const term = words.length > 0 ? words[words.length - 1] : cleanQ;
 
       const xmlFilter = `<Filter><PropertyIsLike wildCard="*" singleChar="." escape="!"><PropertyName>gn:name/gn:GeographicalName/gn:spelling/gn:SpellingOfName/gn:text</PropertyName><Literal>*${term}*</Literal></PropertyIsLike></Filter>`;
-      const ignUrl = `${p}www.ign` + `.es/wfs-inspire/ngbe?SERVICE=WFS&VERSION=1.1.0&REQUEST=GetFeature&TYPENAME=gn:NamedPlace&MAXFEATURES=40&FILTER=${encodeURIComponent(xmlFilter)}`;
+      const rawIgnUrl = `${p}www.ign` + `.es/wfs-inspire/ngbe?SERVICE=WFS&VERSION=1.1.0&REQUEST=GetFeature&TYPENAME=gn:NamedPlace&MAXFEATURES=40&FILTER=${encodeURIComponent(xmlFilter)}`;
 
-      const res = await fetch(ignUrl);
+      // Puente CORS público para evitar bloqueos en navegador/móvil
+      const proxyUrl = `${p}api.allorigins` + `.win/raw?url=${encodeURIComponent(rawIgnUrl)}`;
+
+      const res = await fetch(proxyUrl);
       const xmlText = await res.text();
       const parser = new DOMParser();
       const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
@@ -71,7 +73,6 @@ const Geocoder = {
 
         const name = textNode.textContent.trim();
         const coords = posNode.textContent.trim().split(/\s+/);
-        // En WFS 1.1.0 EPSG:4258 viene como [lat lon]
         const lat = parseFloat(coords[0]);
         const lon = parseFloat(coords[1]);
         if (isNaN(lat) || isNaN(lon)) return;
@@ -90,8 +91,9 @@ const Geocoder = {
 
       return results.sort((a, b) => a.dist - b.dist).slice(0, 6);
     } catch (e) {
-      console.warn('Error leyendo XML IGN:', e);
+      console.warn('Error leyendo IGN:', e);
       return [];
     }
   }
 };
+
