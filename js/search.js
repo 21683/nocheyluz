@@ -2,7 +2,7 @@ const Search = {
   async findHitos(lat, lon, radiusKm) {
     const radiusMeters = radiusKm * 1000;
 
-    // Consulta limpia: incluye ruinas, monasterios, castillos y edificios abandonados AUNQUE no tengan nombre escrito
+    // Consulta ampliada a edificios singulares (building=monastery, chapel, castle, ruins) además de historic y abandoned
     const query = `
       [out:json][timeout:25];
       (
@@ -10,13 +10,13 @@ const Search = {
         nw["disused"="yes"]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
         nw["ruins"="yes"]["historic"!="archaeological_site"]["highway"!~"."]["natural"!~"."](around:${radiusMeters},${lat},${lon});
         nw["abandoned:building"]["abandoned:building"!~"house|residential"](around:${radiusMeters},${lat},${lon});
-        nw["building"="ruins"](around:${radiusMeters},${lat},${lon});
+        nw["building"~"^(ruins|monastery|chapel|castle)$"](around:${radiusMeters},${lat},${lon});
         nw["railway"~"^(abandoned|disused)$"]["building"!~""](around:${radiusMeters},${lat},${lon});
         nw["historic"~"^(ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge)$"](around:${radiusMeters},${lat},${lon});
         nw["historic"="tower"]["tower:type"!~"lighting|communication|power"](around:${radiusMeters},${lat},${lon});
         nw["amenity"~"^(place_of_worship|monastery)$"](around:${radiusMeters},${lat},${lon});
         nw["man_made"~"^(windmill|watermill|lighthouse|chimney)$"](around:${radiusMeters},${lat},${lon});
-        nw["name"~"Castillo|Alcázar|Monasterio|Hacienda|Cortijo|Ermita|Convento|Ruina|Molino|Bodega|Fábrica|Acueducto|Santuario|Estación|Alhonoz|Frailes",i]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["waterway"!~"."]["boundary"!~"."]["place"!~"."](around:${radiusMeters},${lat},${lon});
+        nw["name"~"Castillo|Alcázar|Monasterio|Hacienda|Cortijo|Ermita|Convento|Ruina|Molino|Bodega|Fábrica|Acueducto|Santuario|Estación|Alhonoz|Frailes|Guiris|Güiris",i]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["waterway"!~"."]["boundary"!~"."]["place"!~"."](around:${radiusMeters},${lat},${lon});
       );
       out center tags;
     `;
@@ -144,7 +144,7 @@ const Search = {
     ) {
       return { type: 'abandoned', subType: 'ruins', label: '🏚️ Ruina / Hacienda / Cortijo' };
     }
-    if (tags.historic === 'castle' || tags.historic === 'fort' || lowName.includes('castillo') || lowName.includes('alcázar') || lowName.includes('puerta de sevilla') || lowName.includes('puerta de córdoba')) {
+    if (tags.historic === 'castle' || tags.historic === 'fort' || tags.building === 'castle' || lowName.includes('castillo') || lowName.includes('alcázar') || lowName.includes('puerta de sevilla') || lowName.includes('puerta de córdoba')) {
       return { type: 'historic', subType: 'castle', label: '🏰 Castillo / Alcázar / Fortaleza' };
     }
     if (tags.historic === 'tower') {
@@ -152,7 +152,8 @@ const Search = {
     }
     if (
       tags.amenity === 'place_of_worship' || tags.historic === 'church' || tags.historic === 'chapel' ||
-      tags.historic === 'monastery' || lowName.includes('iglesia') || lowName.includes('ermita') ||
+      tags.historic === 'monastery' || tags.building === 'monastery' || tags.building === 'chapel' ||
+      lowName.includes('iglesia') || lowName.includes('ermita') ||
       lowName.includes('monasterio') || lowName.includes('convento') || lowName.includes('frailes')
     ) {
       return { type: 'historic', subType: 'church', label: '⛪ Iglesia / Ermita / Monasterio' };
@@ -161,12 +162,12 @@ const Search = {
   },
 
   guessName(tags) {
-    if (tags.historic === 'monastery') return 'Monasterio / Convento (Sin nombre en mapa)';
+    if (tags.historic === 'monastery' || tags.building === 'monastery') return 'Monasterio / Convento (Sin nombre en mapa)';
     if (tags.abandoned === 'yes' || tags.ruins === 'yes' || tags['abandoned:building'] || tags.building === 'ruins') {
       return 'Edificio / Ruina abandonada (Sin nombre)';
     }
-    if (tags.historic === 'chapel') return 'Ermita (Sin nombre)';
-    if (tags.historic === 'castle' || tags.historic === 'fort') return 'Castillo / Fortaleza (Sin nombre)';
+    if (tags.historic === 'chapel' || tags.building === 'chapel') return 'Ermita (Sin nombre)';
+    if (tags.historic === 'castle' || tags.historic === 'fort' || tags.building === 'castle') return 'Castillo / Fortaleza (Sin nombre)';
     if (tags.historic === 'tower') return 'Torre / Atalaya (Sin nombre)';
     if (tags.historic === 'manor') return 'Hacienda / Casa señorial (Sin nombre)';
     return null;
