@@ -18,18 +18,21 @@ const Geocoder = {
       ? MapController.map.getCenter()
       : { lat: 37.47, lng: -5.64 };
 
-    // 2. Búsqueda directa en OpenStreetMap / Overpass en un radio de 80 km alrededor de tu mapa (caza cortijos, haciendas y conventos aunque Nominatim los ignore)
+    // 2. Nomenclátor Oficial del IGN España (el mismo que te sacó [IGN], ahora ordenado por distancia)
+    const ignPromise = this.searchIGNDirect(cleanQ, center);
+
+    // 3. Overpass por nombre en 80 km alrededor de tu mapa
     const overpassPromise = this.searchOverpassByName(cleanQ, center.lat, center.lng);
 
-    // 3. Nominatim limitado estrictamente a ESPAÑA (countrycodes=es)
-    const osmUrl = `${p}nominatim.openstreetmap` + `.org/search?format=json&countrycodes=es&q=${encodeURIComponent(cleanQ)}&limit=6&addressdetails=1`;
+    // 4. Nominatim limitado estrictamente a ESPAÑA
+    const osmUrl = `${p}nominatim.openstreetmap` + `.org/search?format=json&countrycodes=es&q=${encodeURIComponent(cleanQ)}&limit=5&addressdetails=1`;
     const osmPromise = fetch(osmUrl, { headers: { 'Accept-Language': 'es' } })
       .then(r => r.json())
       .catch(() => []);
 
-    const [localMatches, osmResults] = await Promise.all([overpassPromise, osmPromise]);
+    const [ignResults, localMatches, osmResults] = await Promise.all([ignPromise, overpassPromise, osmPromise]);
 
-    const combined = [...localMatches];
+    const combined = [...ignResults, ...localMatches];
     osmResults.forEach(osm => {
       const oLat = parseFloat(osm.lat);
       const oLon = parseFloat(osm.lon);
@@ -46,9 +49,45 @@ const Geocoder = {
     return combined.slice(0, 8);
   },
 
+  async searchIGNDirect(cleanQ, center) {
+    try {
+      const p = 'https:/' + '/';
+      const words = cleanQ.split(/\s+/).filter(w => w.length > 3 && !['hacienda', 'cortijo', 'castillo', 'ermita', 'monasterio', 'convento', 'ruinas'].includes(w.toLowerCase()));
+      const term = words.length > 0 ? words[words.length - 1] : cleanQ;
+
+      const ignUrl = `${p}www.ign` + `.es/wfs-inspire/ngbe?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=gn:NamedPlace&COUNT=40&OUTPUTFORMAT=application/json&CQL_FILTER=spelling%20ILIKE%20'%25${encodeURIComponent(term)}%25'`;
+      const res = await fetch(ignUrl);
+      const data = await res.json();
+      if (!data.features) return [];
+
+      return data.features.map(f => {
+        const coords = f.geometry && f.geometry.coordinates;
+        const props = f.properties || {};
+        const title = props.spelling || term;
+        const muni = props.municipality || props.province || 'Topográfico IGN';
+        const lat = coords ? coords[1] : null;
+        const lon = coords ? coords[0] : null;
+        const dist = (lat && lon && typeof Search !== 'undefined')
+          ? Search.calcDistanceKm(center.lat, center.lng, lat, lon)
+          : 9999;
+
+        return {
+          display_name: `🗺️ [IGN] ${title} (${muni}) — ${dist} km`,
+          lat: lat,
+          lon: lon,
+          dist: dist
+        };
+      })
+      .filter(i => i.lat && i.lon)
+      .sort((a, b) => a.dist - b.dist)
+      .slice(0, 5);
+    } catch {
+      return [];
+    }
+  },
+
   async searchOverpassByName(cleanQ, centerLat, centerLon) {
     try {
-      // Extraer palabra clave principal (ej. de "hacienda los guiris" saca "guiris")
       const words = cleanQ.split(/\s+/).filter(w => w.length > 3 && !['hacienda', 'cortijo', 'castillo', 'ermita', 'monasterio', 'convento', 'ruinas', 'casa'].includes(w.toLowerCase()));
       const term = words.length > 0 ? words[words.length - 1] : cleanQ;
 
@@ -72,7 +111,7 @@ const Geocoder = {
           ? Search.calcDistanceKm(centerLat, centerLon, lat, lon)
           : 0;
         return {
-          display_name: `📍 ${name} (a ${dist} km de tu vista)`,
+          display_name: `📍 ${name} (${dist} km)`,
           lat: lat,
           lon: lon,
           dist: dist

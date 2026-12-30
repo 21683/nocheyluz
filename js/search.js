@@ -2,7 +2,7 @@ const Search = {
   async findHitos(lat, lon, radiusKm) {
     const radiusMeters = radiusKm * 1000;
 
-    // Recuperamos historic~"building|yes" y disused:amenity para cazar edificios históricos como el Convento de los Frailes
+    // Recuperamos nwr["historic"] amplio (como en la v1 donde salió el Convento de los Frailes)
     const query = `
       [out:json][timeout:25];
       (
@@ -13,9 +13,7 @@ const Search = {
         nwr["disused:amenity"](around:${radiusMeters},${lat},${lon});
         nwr["building"~"ruins|monastery|chapel|castle"](around:${radiusMeters},${lat},${lon});
         nwr["landuse"="religious"](around:${radiusMeters},${lat},${lon});
-        nwr["railway"~"abandoned|disused"]["building"!~""](around:${radiusMeters},${lat},${lon});
-        nwr["historic"~"ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge|building|yes"](around:${radiusMeters},${lat},${lon});
-        nwr["historic"="tower"]["tower:type"!~"lighting|communication|power"](around:${radiusMeters},${lat},${lon});
+        nwr["historic"]["historic"!~"archaeological_site|tomb|wayside_cross|memorial|milestone"](around:${radiusMeters},${lat},${lon});
         nwr["amenity"~"place_of_worship|monastery"](around:${radiusMeters},${lat},${lon});
         nwr["man_made"~"windmill|watermill|lighthouse|chimney"](around:${radiusMeters},${lat},${lon});
         nw["name"~"Castillo|Alcázar|Monasterio|Hacienda|Cortijo|Ermita|Convento|Ruina|Molino|Bodega|Fábrica|Acueducto|Santuario|Alhonoz|Frailes|Guiris|Güiris",i]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["waterway"!~"."]["boundary"!~"."]["place"!~"."]["amenity"!="fuel"](around:${radiusMeters},${lat},${lon});
@@ -66,7 +64,6 @@ const Search = {
         tags.natural || tags.waterway || tags.boundary || tags.place ||
         (tags.railway && tags.railway !== 'abandoned' && tags.railway !== 'disused') ||
         tags.power || tags['tower:type'] === 'lighting' || tags['tower:type'] === 'communication' ||
-        tags.historic === 'archaeological_site' || tags.historic === 'tomb' || tags.historic === 'wayside_cross' ||
         tags.cemetery || tags.shop || tags.tourism === 'hotel' || tags.tourism === 'hostel' ||
         tags.amenity === 'fuel' || tags.amenity === 'parking' || tags.amenity === 'restaurant' ||
         tags.amenity === 'cafe' || tags.amenity === 'bar' || tags.amenity === 'events_venue'
@@ -176,7 +173,7 @@ const Search = {
     if (tags.historic === 'chapel' || tags.building === 'chapel') return 'Ermita (Sin nombre)';
     if (tags.historic === 'castle' || tags.historic === 'fort' || tags.building === 'castle') return 'Castillo / Fortaleza (Sin nombre)';
     if (tags.historic === 'tower') return 'Torre / Atalaya (Sin nombre)';
-    if (tags.historic === 'manor' || tags.historic === 'building') return 'Edificio histórico / Hacienda (Sin nombre)';
+    if (tags.historic) return 'Estructura histórica / Ruina (Sin nombre)';
     return null;
   },
 
