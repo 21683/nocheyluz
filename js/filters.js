@@ -1,17 +1,17 @@
 const Filters = {
-  STORAGE_KEY: 'nocheyluz_custom_filters_v2',
+  STORAGE_KEY: 'nocheyluz_custom_filters_v3',
 
   defaultExclude: [
     'Camino', 'Calle', 'Vereda', 'Urbanización', 'Bezana', 'Haza',
     'Sierra', 'Arroyo', 'Polígono', 'Avenida', 'Plaza', 'Barriada',
     'Parcela', 'Carretera', 'Sendero', 'Cañada', 'Colada',
-    'Salón de bodas', 'Telégrafo', 'Cerro', 'Alameda', 'Torrecilla',
-    'Torrelaguna', 'Restaurante', 'Hotel'
+    'Salón', 'Telégrafo', 'Cerro', 'Alameda', 'Torrecilla',
+    'Torrelaguna', 'Restaurante', 'Hotel', 'FFCC', 'Ferrocarril', 'Autovía'
   ],
 
   defaultInclude: [
-    'Iglesia', 'Ermita', 'Cortijo', 'Hacienda', 'Ruinas', 'Castillo',
-    'Alcázar', 'Monasterio', 'Convento', 'Estación', 'Vehículo',
+    'Castillo', 'Iglesia', 'Ermita', 'Cortijo', 'Hacienda', 'Ruinas',
+    'Monasterio', 'Convento', 'Estación', 'Vehículo',
     'Fábrica', 'Molino', 'Puente', 'Acueducto'
   ],
 
@@ -117,7 +117,6 @@ const Filters = {
     return hitos.filter(hito => {
       if (hito.category === 'community') return true;
 
-      // Comparamos SOLO contra el nombre real del lugar (no contra la etiqueta automática)
       const realName = hito.name.toLowerCase();
 
       if (activeExcludes.some(word => realName.includes(word))) {
@@ -125,7 +124,13 @@ const Filters = {
       }
 
       if (activeIncludes.length > 0) {
-        return activeIncludes.some(word => realName.includes(word));
+        return activeIncludes.some(word => {
+          // Si marca 'Castillo', incluir también alcázares y fortalezas reales (subType === 'castle')
+          if (word === 'castillo') {
+            return realName.includes('castillo') || realName.includes('alcázar') || hito.subType === 'castle';
+          }
+          return realName.includes(word);
+        });
       }
 
       return true;
