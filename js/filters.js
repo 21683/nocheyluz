@@ -6,7 +6,7 @@ const Filters = {
     'Sierra', 'Arroyo', 'Polígono', 'Avenida', 'Plaza', 'Barriada',
     'Parcela', 'Carretera', 'Sendero', 'Cañada', 'Colada',
     'Salón', 'Telégrafo', 'Cerro', 'Alameda', 'Torrecilla',
-    'Torrelaguna', 'Restaurante', 'Hotel', 'FFCC', 'Ferrocarril', 'Autovía'
+    'Torrelaguna', 'Restaurante', 'Hotel', 'FFCC', 'Ferrocarril', 'Autovía','Estación de servicio', 'Gasolinera'
   ],
 
   defaultInclude: [

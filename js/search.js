@@ -2,21 +2,21 @@ const Search = {
   async findHitos(lat, lon, radiusKm) {
     const radiusMeters = radiusKm * 1000;
 
-    // Consulta ampliada a edificios singulares (building=monastery, chapel, castle, ruins) además de historic y abandoned
+    // Recuperamos 'nwr' en monumentos/monasterios/ruinas (así salen conjuntos como el Convento de los Frailes) y excluimos gasolineras (amenity=fuel)
     const query = `
       [out:json][timeout:25];
       (
-        nw["abandoned"="yes"]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
-        nw["disused"="yes"]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
-        nw["ruins"="yes"]["historic"!="archaeological_site"]["highway"!~"."]["natural"!~"."](around:${radiusMeters},${lat},${lon});
-        nw["abandoned:building"]["abandoned:building"!~"house|residential"](around:${radiusMeters},${lat},${lon});
-        nw["building"~"^(ruins|monastery|chapel|castle)$"](around:${radiusMeters},${lat},${lon});
-        nw["railway"~"^(abandoned|disused)$"]["building"!~""](around:${radiusMeters},${lat},${lon});
-        nw["historic"~"^(ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge)$"](around:${radiusMeters},${lat},${lon});
-        nw["historic"="tower"]["tower:type"!~"lighting|communication|power"](around:${radiusMeters},${lat},${lon});
-        nw["amenity"~"^(place_of_worship|monastery)$"](around:${radiusMeters},${lat},${lon});
-        nw["man_made"~"^(windmill|watermill|lighthouse|chimney)$"](around:${radiusMeters},${lat},${lon});
-        nw["name"~"Castillo|Alcázar|Monasterio|Hacienda|Cortijo|Ermita|Convento|Ruina|Molino|Bodega|Fábrica|Acueducto|Santuario|Estación|Alhonoz|Frailes|Guiris|Güiris",i]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["waterway"!~"."]["boundary"!~"."]["place"!~"."](around:${radiusMeters},${lat},${lon});
+        nwr["abandoned"="yes"]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
+        nwr["disused"="yes"]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
+        nwr["ruins"="yes"]["historic"!="archaeological_site"]["highway"!~"."]["natural"!~"."](around:${radiusMeters},${lat},${lon});
+        nwr["abandoned:building"]["abandoned:building"!~"house|residential"](around:${radiusMeters},${lat},${lon});
+        nwr["building"~"^(ruins|monastery|chapel|castle)$"](around:${radiusMeters},${lat},${lon});
+        nwr["railway"~"^(abandoned|disused)$"]["building"!~""](around:${radiusMeters},${lat},${lon});
+        nwr["historic"~"^(ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge)$"](around:${radiusMeters},${lat},${lon});
+        nwr["historic"="tower"]["tower:type"!~"lighting|communication|power"](around:${radiusMeters},${lat},${lon});
+        nwr["amenity"~"^(place_of_worship|monastery)$"](around:${radiusMeters},${lat},${lon});
+        nwr["man_made"~"^(windmill|watermill|lighthouse|chimney)$"](around:${radiusMeters},${lat},${lon});
+        nw["name"~"Castillo|Alcázar|Monasterio|Hacienda|Cortijo|Ermita|Convento|Ruina|Molino|Bodega|Fábrica|Acueducto|Santuario|Alhonoz|Frailes|Guiris|Güiris",i]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["waterway"!~"."]["boundary"!~"."]["place"!~"."]["amenity"!="fuel"](around:${radiusMeters},${lat},${lon});
       );
       out center tags;
     `;
@@ -59,19 +59,22 @@ const Search = {
 
       const tags = el.tags || {};
 
-      // Excluir vías, ferrocarriles activos, parcelas, negocios, hoteles y salones
+      // Excluir gasolineras (fuel), vías, ferrocarriles activos, parcelas, negocios y hoteles
       if (
         tags.highway || tags.landuse || tags.natural || tags.waterway || tags.boundary || tags.place ||
         (tags.railway && tags.railway !== 'abandoned' && tags.railway !== 'disused') ||
         tags.power || tags['tower:type'] === 'lighting' || tags['tower:type'] === 'communication' ||
         tags.historic === 'archaeological_site' || tags.historic === 'tomb' || tags.historic === 'wayside_cross' ||
         tags.cemetery || tags.shop || tags.tourism === 'hotel' || tags.tourism === 'hostel' ||
-        tags.amenity === 'parking' || tags.amenity === 'restaurant' || tags.amenity === 'cafe' ||
-        tags.amenity === 'bar' || tags.amenity === 'events_venue'
+        tags.amenity === 'fuel' || tags.amenity === 'parking' || tags.amenity === 'restaurant' ||
+        tags.amenity === 'cafe' || tags.amenity === 'bar' || tags.amenity === 'events_venue'
       ) return;
 
       const name = tags.name || tags['name:es'] || this.guessName(tags);
       if (!name) return;
+
+      const lowName = name.toLowerCase();
+      if (lowName.includes('estación de servicio') || lowName.includes('gasolinera') || lowName.includes('repsol') || lowName.includes('cepsa')) return;
 
       const category = this.classify(tags, name);
       const distance = this.calcDistanceKm(originLat, originLon, hLat, hLon);
