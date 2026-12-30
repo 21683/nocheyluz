@@ -18,39 +18,80 @@ const Geocoder = {
       ? MapController.map.getCenter()
       : { lat: 37.47, lng: -5.64 };
 
-    // 1. Nominatim limitado estrictamente a ESPAÑA (countrycodes=es)
-    const osmUrl = `${p}nominatim.openstreetmap` + `.org/search?format=json&countrycodes=es&q=${encodeURIComponent(cleanQ)}&limit=6&addressdetails=1`;
+    // 1. Nomenclátor Geográfico Nacional (IGN España) en formato nativo XML/GML
+    const ignPromise = this.searchIGN(cleanQ, center);
+
+    // 2. Nominatim limitado estrictamente a ESPAÑA (countrycodes=es)
+    const osmUrl = `${p}nominatim.openstreetmap` + `.org/search?format=json&countrycodes=es&q=${encodeURIComponent(cleanQ)}&limit=5&addressdetails=1`;
     const osmPromise = fetch(osmUrl, { headers: { 'Accept-Language': 'es' } })
       .then(r => r.json())
       .catch(() => []);
 
-    // 2. Photon filtrado por cuadro geográfico de España (bbox) y priorizando cercanía al mapa
-    const photonUrl = `${p}photon.komoot` + `.io/api/?q=${encodeURIComponent(cleanQ)}&lat=${center.lat}&lon=${center.lng}&bbox=-9.5,35.8,4.5,43.8&limit=6`;
-    const photonPromise = fetch(photonUrl)
-      .then(r => r.json())
-      .then(data => {
-        if (!data.features) return [];
-        return data.features.map(f => {
-          const coords = f.geometry.coordinates;
-          const pr = f.properties || {};
-          const parts = [pr.name, pr.locality || pr.city || pr.county, pr.state].filter(Boolean);
-          return {
-            display_name: `🗺️ ${parts.join(', ')}`,
-            lat: coords[1],
-            lon: coords[0]
-          };
+    const [ignResults, osmResults] = await Promise.all([ignPromise, osmPromise]);
+
+    const combined = [...ignResults];
+    osmResults.forEach(osm => {
+      const oLat = parseFloat(osm.lat);
+      const oLon = parseFloat(osm.lon);
+      const exists = combined.some(c => Math.abs(c.lat - oLat) < 0.005 && Math.abs(c.lon - oLon) < 0.005);
+      if (!exists) {
+        combined.push({
+          display_name: osm.display_name,
+          lat: oLat,
+          lon: oLon
         });
-      })
-      .catch(() => []);
-
-    const [osmResults, photonResults] = await Promise.all([osmPromise, photonPromise]);
-
-    const combined = [...osmResults];
-    photonResults.forEach(ph => {
-      const exists = combined.some(c => Math.abs(parseFloat(c.lat) - ph.lat) < 0.005 && Math.abs(parseFloat(c.lon) - ph.lon) < 0.005);
-      if (!exists) combined.push(ph);
+      }
     });
 
     return combined.slice(0, 8);
+  },
+
+  async searchIGN(cleanQ, center) {
+    try {
+      const p = 'https:/' + '/';
+      // Extraer palabra clave principal si empieza por Hacienda, Cortijo, etc.
+      const words = cleanQ.split(/\s+/).filter(w => w.length > 3 && !['hacienda', 'cortijo', 'castillo', 'ermita', 'monasterio', 'convento', 'ruinas'].includes(w.toLowerCase()));
+      const term = words.length > 0 ? words[words.length - 1] : cleanQ;
+
+      const xmlFilter = `<Filter><PropertyIsLike wildCard="*" singleChar="." escape="!"><PropertyName>gn:name/gn:GeographicalName/gn:spelling/gn:SpellingOfName/gn:text</PropertyName><Literal>*${term}*</Literal></PropertyIsLike></Filter>`;
+      const ignUrl = `${p}www.ign` + `.es/wfs-inspire/ngbe?SERVICE=WFS&VERSION=1.1.0&REQUEST=GetFeature&TYPENAME=gn:NamedPlace&MAXFEATURES=40&FILTER=${encodeURIComponent(xmlFilter)}`;
+
+      const res = await fetch(ignUrl);
+      const xmlText = await res.text();
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
+
+      const members = Array.from(xmlDoc.getElementsByTagNameNS('*', 'NamedPlace'));
+      const results = [];
+
+      members.forEach(node => {
+        const textNode = node.getElementsByTagNameNS('*', 'text')[0];
+        const posNode = node.getElementsByTagNameNS('*', 'pos')[0];
+        if (!textNode || !posNode) return;
+
+        const name = textNode.textContent.trim();
+        const coords = posNode.textContent.trim().split(/\s+/);
+        // En WFS 1.1.0 EPSG:4258 viene como [lat lon]
+        const lat = parseFloat(coords[0]);
+        const lon = parseFloat(coords[1]);
+        if (isNaN(lat) || isNaN(lon)) return;
+
+        const dist = (typeof Search !== 'undefined')
+          ? Search.calcDistanceKm(center.lat, center.lng, lat, lon)
+          : 9999;
+
+        results.push({
+          display_name: `🗺️ [IGN Topográfico] ${name} (a ${dist} km)`,
+          lat: lat,
+          lon: lon,
+          dist: dist
+        });
+      });
+
+      return results.sort((a, b) => a.dist - b.dist).slice(0, 6);
+    } catch (e) {
+      console.warn('Error leyendo XML IGN:', e);
+      return [];
+    }
   }
 };
