@@ -26,8 +26,12 @@ jobs:
 
       - name: Instalar Capacitor y preparar web
         run: |
+          mkdir -p www
+          cp index.html www/
+          cp -r css www/
+          cp -r js www/
+          if [ -f portada.jpg ]; then cp portada.jpg www/; fi
           npm install
-          npm run build
           npx cap add android
 
       - name: Dar permisos de GPS y Camara en AndroidManifest
