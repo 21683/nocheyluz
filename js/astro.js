@@ -14,6 +14,8 @@ const Astro = {
     const mrDeg = moonrisePos ? this.radToNum(moonrisePos.azimuth) : null;
     const msDeg = moonsetPos ? this.radToNum(moonsetPos.azimuth) : null;
 
+    const phaseInfo = this.getPhaseName(moonIllum.phase, moonIllum.fraction);
+
     return {
       sunrise: this.formatTime(sunTimes.sunrise),
       sunriseAz: srDeg !== null ? `${srDeg}°` : '--',
@@ -27,8 +29,19 @@ const Astro = {
       moonset: this.formatTime(moonTimes.set),
       moonsetAz: msDeg !== null ? `${msDeg}°` : '--',
       moonsetDeg: msDeg,
-      moonPhase: Math.round(moonIllum.fraction * 100) + '%'
+      moonPhase: `${phaseInfo.icon} ${phaseInfo.name} (${Math.round(moonIllum.fraction * 100)}%)`
     };
+  },
+
+  getPhaseName(phase, fraction) {
+    if (fraction < 0.03) return { icon: '🌑', name: 'Luna Nueva' };
+    if (fraction > 0.97) return { icon: '🌕', name: 'Luna Llena' };
+    if (phase < 0.22) return { icon: '🌒', name: 'Creciente' };
+    if (phase < 0.28) return { icon: '🌓', name: 'Cuarto Creciente' };
+    if (phase < 0.48) return { icon: '🌔', name: 'Gibosa Creciente' };
+    if (phase < 0.72) return { icon: '🌖', name: 'Gibosa Menguante' };
+    if (phase < 0.78) return { icon: '🌗', name: 'Cuarto Menguante' };
+    return { icon: '🌘', name: 'Menguante' };
   },
 
   formatTime(dateObj) {

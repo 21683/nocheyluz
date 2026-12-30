@@ -3,10 +3,11 @@ const PNOA_ORTO = 'www.ign' + '.es/wmts/pnoa-ma?SERVICE=WMTS&REQUEST=GetTile&VER
 const IGN_BASE = 'www.ign' + '.es/wmts/ign-base?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=IGNBaseOrto&STYLE=default&FORMAT=image/png&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
 const IGN_TOPO = 'www.ign' + '.es/wmts/mapa-raster?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=MTN&STYLE=default&FORMAT=image/jpeg&TILEMATRIXSET=GoogleMapsCompatible&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}';
 const OSM_PATH = '.tile.openstreetmap' + '.org/{z}/{x}/{y}.png';
+const LIGHT_POLL = 'gibs.earthdata.nasa' + '.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png';
 
 const CONFIG = {
   defaultCenter: [-4.8492, 37.3567], // Herrera / Castillo de Alhonoz
-  defaultZoom: 14,
+  defaultZoom: 13,
   defaultRadiusKm: 15,
   overpassUrl: P_URL + 'overpass-' + 'api.de/api/interpreter',
 
@@ -43,6 +44,13 @@ const CONFIG = {
         tileSize: 256,
         maxzoom: 19,
         attribution: '© OpenStreetMap'
+      },
+      'light-tiles': {
+        type: 'raster',
+        tiles: [P_URL + LIGHT_POLL],
+        tileSize: 256,
+        maxzoom: 8,
+        attribution: '© NASA Black Marble (Contaminación Lumínica)'
       }
     },
     layers: [
@@ -75,8 +83,16 @@ const CONFIG = {
         minzoom: 0,
         maxzoom: 24,
         layout: { visibility: 'none' }
+      },
+      {
+        id: 'light-tiles-layer',
+        type: 'raster',
+        source: 'light-tiles',
+        minzoom: 0,
+        maxzoom: 24,
+        paint: { 'raster-opacity': 0.72 },
+        layout: { visibility: 'none' }
       }
     ]
   }
 };
-
