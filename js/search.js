@@ -2,19 +2,19 @@ const Search = {
   async findHitos(lat, lon, radiusKm) {
     const radiusMeters = radiusKm * 1000;
 
-    // Consulta limpia: solo estructuras con volumen o interés fotográfico real (fuera tumbas, yacimientos rasos y casas de urbanización)
+    // Consulta optimizada y rápida a OpenStreetMap (evita timeouts en radios grandes)
     const query = `
-      [out:json][timeout:30];
+      [out:json][timeout:25];
       (
         nwr["abandoned"="yes"]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
         nwr["disused"="yes"]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
         nwr["ruins"="yes"]["historic"!="archaeological_site"](around:${radiusMeters},${lat},${lon});
         nwr["abandoned:building"]["abandoned:building"!~"house|residential"](around:${radiusMeters},${lat},${lon});
         nwr["building"="ruins"](around:${radiusMeters},${lat},${lon});
-        nwr["historic"~"ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge|battlefield"](around:${radiusMeters},${lat},${lon});
+        nwr["historic"~"^(ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge)$"](around:${radiusMeters},${lat},${lon});
         nwr["historic"="tower"]["tower:type"!~"lighting|communication|power"](around:${radiusMeters},${lat},${lon});
-        nwr["amenity"~"place_of_worship|monastery"](around:${radiusMeters},${lat},${lon});
-        nwr["man_made"~"windmill|watermill|lighthouse|chimney"](around:${radiusMeters},${lat},${lon});
+        nwr["amenity"~"^(place_of_worship|monastery)$"](around:${radiusMeters},${lat},${lon});
+        nwr["man_made"~"^(windmill|watermill|lighthouse|chimney)$"](around:${radiusMeters},${lat},${lon});
         nwr["name"~"Castillo|Monasterio|Hacienda|Cortijo|Ermita|Convento|Torre|Atalaya|Ruina|Molino|Bodega|Fábrica|Acueducto|Santuario|Alhonoz|Frailes",i](around:${radiusMeters},${lat},${lon});
       );
       out center tags;
@@ -23,47 +23,27 @@ const Search = {
     const osmPromise = fetch(CONFIG.overpassUrl, {
       method: 'POST',
       body: 'data=' + encodeURIComponent(query)
-    }).then(r => r.json()).catch(() => ({ elements: [] }));
+    }).then(r => {
+      if (!r.ok) throw new Error('Overpass ocupado');
+      return r.json();
+    }).catch(() => ({ elements: [] }));
 
-    // Wikidata: solo castillos, monasterios, iglesias, ermitas, fortalezas y edificios históricos en pie (fuera yacimientos rasos)
-    const wikidataPromise = this.fetchWikidataPlaces(lat, lon, radiusKm);
+    // Consulta paralela a Wikipedia Geolocalizada (rápida y fiable)
+    const wikiPromise = this.fetchWikiGeo(lat, lon, Math.min(radiusMeters, 10000));
 
-    const [osmData, wikiPlaces] = await Promise.all([osmPromise, wikidataPromise]);
+    const [osmData, wikiPlaces] = await Promise.all([osmPromise, wikiPromise]);
 
     return this.processResults(osmData.elements || [], wikiPlaces, lat, lon);
   },
 
-  async fetchWikidataPlaces(lat, lon, radiusKm) {
+  async fetchWikiGeo(lat, lon, radiusMeters) {
     try {
       const p = 'https:/' + '/';
-      const endpoint = p + 'query.wikidata' + '.org/sparql';
-      const sparql = `
-        SELECT DISTINCT ?place ?placeLabel ?location WHERE {
-          SERVICE wikibase:around {
-            ?place wdt:P625 ?location .
-            bd:serviceParam wikibase:center "Point(${lon} ${lat})"^^geo:wktLiteral .
-            bd:serviceParam wikibase:radius "${radiusKm}" .
-          }
-          ?place wdt:P31/wdt:P279* ?type .
-          VALUES ?type {
-            wd:Q23413 wd:Q44613 wd:Q16970 wd:Q108325 wd:Q109607 wd:Q1302299 wd:Q12280 wd:Q35112127 wd:Q57821
-          }
-          SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en". }
-        }
-        LIMIT 60
-      `;
-      const url = `${endpoint}?format=json&query=${encodeURIComponent(sparql)}`;
-      const res = await fetch(url, { headers: { 'Accept': 'application/sparql-results+json' } });
+      const wikiApi = p + 'es.wiki' + 'pedia.org/w/api.php';
+      const url = `${wikiApi}?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=${radiusMeters}&gslimit=50&format=json&origin=*`;
+      const res = await fetch(url);
       const data = await res.json();
-
-      return (data.results && data.results.bindings) ? data.results.bindings.map(b => {
-        const coords = b.location.value.replace('Point(', '').replace(')', '').split(' ');
-        return {
-          name: b.placeLabel.value,
-          lon: parseFloat(coords[0]),
-          lat: parseFloat(coords[1])
-        };
-      }) : [];
+      return (data.query && data.query.geosearch) ? data.query.geosearch : [];
     } catch {
       return [];
     }
@@ -78,27 +58,28 @@ const Search = {
       if (!hLat || !hLon) return;
 
       const tags = el.tags || {};
-      // Descartar ruido, tumbas, necrópolis, cruces sueltas, urbanizaciones y antenas
+
+      // Excluir ruido urbano, tumbas, necrópolis, yacimientos rasos y antenas
       if (
         tags.power || tags['tower:type'] === 'lighting' || tags['tower:type'] === 'communication' ||
         tags.historic === 'archaeological_site' || tags.historic === 'tomb' || tags.historic === 'wayside_cross' ||
-        tags.cemetery || tags.landuse === 'cemetery' || tags.landuse === 'residential'
+        tags.cemetery || tags.landuse === 'cemetery' || tags.landuse === 'residential' ||
+        tags.amenity === 'parking' || tags.shop
       ) return;
 
       const name = tags.name || tags['name:es'] || this.guessName(tags);
-      const lowName = name.toLowerCase();
+      if (!name || name === 'Hito catalogado') return;
 
-      // Filtrar palabras que suelen ser yacimientos rasos o tumbas sin estructura fotogénica
+      const lowName = name.toLowerCase();
       if (
         lowName.includes('tumba') || lowName.includes('necrópolis') || lowName.includes('yacimiento') ||
-        lowName.includes('canterones') || lowName.includes('castellares') || lowName.includes('villa romana')
+        lowName.includes('canterones') || lowName.includes('castellares') || lowName.includes('villa romana') ||
+        lowName.includes('cementerio') || lowName.includes('tanatorio')
       ) return;
-
-      // Si no tiene nombre propio, solo aceptarlo si es claramente una ruina o edificio abandonado fuera de casco urbano
-      if (name === 'Hito catalogado') return;
 
       const category = this.classify(tags, name);
       const distance = this.calcDistanceKm(originLat, originLon, hLat, hLon);
+      const rawDesc = tags.description || tags.note || (tags.heritage ? 'Bien patrimonial catalogado.' : 'Estructura localizada en cartografía abierta.');
 
       candidates.push({
         id: el.id,
@@ -109,39 +90,39 @@ const Search = {
         category: category.type,
         label: category.label,
         locality: tags['addr:city'] || tags['addr:town'] || tags['addr:village'] || 'Entorno rural / municipio cercano',
-        elevation: tags.ele ? `${tags.ele} m` : 'Consultar en mapa topográfico',
+        elevation: tags.ele ? `${tags.ele} m` : 'Ver relieve en mapa',
         access: this.formatAccess(tags),
-        description: tags.description || tags.note || tags.heritage ? 'Bien patrimonial / estructura catalogada.' : 'Estructura localizada en cartografía abierta.'
+        description: rawDesc
       });
     });
 
     wikiPlaces.forEach(wp => {
-      if (!wp.name || wp.name.startsWith('Q')) return;
-      const lowName = wp.name.toLowerCase();
+      const lowName = wp.title.toLowerCase();
       if (
         lowName.includes('tumba') || lowName.includes('necrópolis') || lowName.includes('yacimiento') ||
-        lowName.includes('canterones') || lowName.includes('castellares') || lowName.includes('museo')
+        lowName.includes('canterones') || lowName.includes('castellares') || lowName.includes('museo') ||
+        lowName.includes('ayuntamiento') || lowName.includes('estación de')
       ) return;
 
       const distance = this.calcDistanceKm(originLat, originLon, wp.lat, wp.lon);
-      const cat = this.classify({}, wp.name);
+      const cat = this.classify({}, wp.title);
 
       candidates.push({
-        id: 'wd-' + Math.random().toString(36).substr(2, 6),
-        name: wp.name,
+        id: 'wiki-' + wp.pageid,
+        name: wp.title,
         lat: wp.lat,
         lon: wp.lon,
         distance: distance,
         category: cat.type,
         label: cat.label,
-        locality: 'Catalogado en Wikidata',
-        elevation: 'Ver relieve 3D / IGN',
-        access: 'Verificar acceso por camino en vista Satélite',
-        description: 'Monumento o estructura histórica documentada.'
+        locality: 'Documentado en Wikipedia',
+        elevation: 'Ver relieve en mapa',
+        access: 'Comprobar acceso por camino en vista Satélite PNOA',
+        description: 'Monumento o enclave documentado.'
       });
     });
 
-    // Ordenar por distancia y agrupar puntos que estén a menos de 150m entre sí (evita duplicados)
+    // Ordenar por distancia y agrupar puntos a menos de 150m para evitar duplicados
     candidates.sort((a, b) => a.distance - b.distance);
     const filtered = [];
 
@@ -203,5 +184,3 @@ const Search = {
     return +(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1);
   }
 };
-
-
