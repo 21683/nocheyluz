@@ -73,8 +73,9 @@
       <span id="results-badge" class="badge">0</span>
     </header>
     
-    <div class="filter-bar">
+        <div class="filter-bar">
       <button class="filter-chip active" data-filter="all">Todos</button>
+      <button class="filter-chip" data-filter="favorites">❤️ Favoritos</button>
       <button class="filter-chip" data-filter="community">⭐ Comunidad</button>
       <button class="filter-chip" data-filter="abandoned">Ruinas / Cortijos</button>
       <button class="filter-chip" data-filter="historic">Monumentos / Castillos</button>
@@ -226,6 +227,7 @@
         await loadScript('js/ui.js');
         await loadScript('js/sos.js');
         await loadScript('js/filters.js');
+        await loadScript('js/favorites.js');
         UI.init();
         SOS.init();
         Community.init();

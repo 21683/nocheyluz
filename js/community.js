@@ -96,15 +96,37 @@ const Community = {
     });
   },
 
-  prepareForm() {
+  editingHito: null,
+
+  prepareForm(hitoToEdit = null) {
+    this.editingHito = hitoToEdit;
     this.tempPhotosBase64 = [];
     document.getElementById('community-form').reset();
     document.getElementById('add-photo-preview').innerHTML = '';
 
-    if (MapController.currentPin) {
-      document.getElementById('add-lat').value = MapController.currentPin.lat.toFixed(6);
-      document.getElementById('add-lon').value = MapController.currentPin.lon.toFixed(6);
+    const titleEl = document.querySelector('#screen-add .panel-header h2');
+    const submitBtn = document.querySelector('#community-form button[type="submit"]');
+
+    if (hitoToEdit) {
+      if (titleEl) titleEl.textContent = 'Editar Hito Comunidad';
+      if (submitBtn) submitBtn.textContent = '💾 Guardar Cambios';
+      document.getElementById('add-name').value = hitoToEdit.name.replace('⭐ ', '');
+      document.getElementById('add-lat').value = hitoToEdit.lat;
+      document.getElementById('add-lon').value = hitoToEdit.lon;
+      document.getElementById('add-notes').value = hitoToEdit.description || '';
+    } else {
+      if (titleEl) titleEl.textContent = 'Etiquetar Nuevo Hito';
+      if (submitBtn) submitBtn.textContent = '💾 Guardar Hito en el Mapa';
+      if (MapController.currentPin) {
+        document.getElementById('add-lat').value = MapController.currentPin.lat.toFixed(6);
+        document.getElementById('add-lon').value = MapController.currentPin.lon.toFixed(6);
+      }
     }
+  },
+
+  editHito(hito) {
+    this.prepareForm(hito);
+    UI.showScreen('screen-add');
   },
 
   async syncFromCloud() {
@@ -148,47 +170,74 @@ const Community = {
     }
 
     const submitBtn = document.querySelector('#community-form button[type="submit"]');
-    if (submitBtn) submitBtn.textContent = '⏳ Subiendo a la nube...';
+    if (submitBtn) submitBtn.textContent = '⏳ Guardando en la nube...';
 
     const accessFull = walkDist ? `${carAccess} (A pie: ${walkDist})` : carAccess;
 
-    const newHito = {
-      id: 'comm-' + Date.now(),
-      name: `⭐ ${name}`,
-      lat: lat,
-      lon: lon,
-      category: 'community',
-      subCategory: catType,
-      label: '⭐ Comunidad • ' + catType,
-      locality: 'Aportado por comunidad NocheYLuz',
-      elevation: 'Ver relieve en mapa',
-      access: accessFull,
-      description: notes || 'Punto verificado por la comunidad NocheYLuz.',
-      customPhotos: this.tempPhotosBase64,
-      createdAt: new Date().toISOString()
-    };
-
     try {
-      const res = await fetch(DB_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newHito)
-      });
+      if (this.editingHito && this.editingHito.firebaseId) {
+        // Actualizar hito existente conservando fotos previas + nuevas si se añadieron
+        const prevPhotos = [];
+        if (Array.isArray(this.editingHito.customPhotos)) prevPhotos.push(...this.editingHito.customPhotos);
+        if (this.editingHito.customPhoto) prevPhotos.push(this.editingHito.customPhoto);
+        const mergedPhotos = [...prevPhotos, ...this.tempPhotosBase64];
 
-      if (!res.ok) throw new Error('Error al guardar en Firebase');
+        const patchUrl = 'https:/' + '/' + DB_HOST + `/hitos/${this.editingHito.firebaseId}.json`;
+        const res = await fetch(patchUrl, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: `⭐ ${name}`,
+            lat,
+            lon,
+            subCategory: catType,
+            label: '⭐ Comunidad • ' + catType,
+            access: accessFull,
+            description: notes || this.editingHito.description,
+            customPhotos: mergedPhotos,
+            customPhoto: null
+          })
+        });
+        if (!res.ok) throw new Error('Error actualizando');
+        this.editingHito = null;
+        await this.syncFromCloud();
+        alert('¡Hito actualizado en la nube!');
+      } else {
+        const newHito = {
+          id: 'comm-' + Date.now(),
+          name: `⭐ ${name}`,
+          lat,
+          lon,
+          category: 'community',
+          subCategory: catType,
+          label: '⭐ Comunidad • ' + catType,
+          locality: 'Aportado por comunidad NocheYLuz',
+          elevation: 'Ver relieve en mapa',
+          access: accessFull,
+          description: notes || 'Punto verificado por la comunidad NocheYLuz.',
+          customPhotos: this.tempPhotosBase64,
+          createdAt: new Date().toISOString()
+        };
 
-      await this.syncFromCloud();
-      alert('¡Hito y fotos compartidos en la nube!');
+        const res = await fetch(DB_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newHito)
+        });
+        if (!res.ok) throw new Error('Error al guardar en Firebase');
+        await this.syncFromCloud();
+        alert('¡Hito compartido en la nube!');
+      }
+
       UI.showScreen('screen-map');
       MapController.flyTo(lat, lon, 15);
-
       if (MapController.currentPin) {
         UI.handleSearch();
       } else {
         MapController.plotHitos(this.cloudHitos);
       }
     } catch (err) {
-      alert('No se pudo subir a la nube ahora mismo. Revisa tu conexión.');
+      alert('No se pudo conectar con la nube ahora mismo.');
       console.error(err);
     } finally {
       if (submitBtn) submitBtn.textContent = '💾 Guardar Hito en el Mapa';

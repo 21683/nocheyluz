@@ -4,7 +4,7 @@ const MapController = {
   hitoMarkers: [],
   currentPin: null,
   is3D: true,
-  mapMode: 0, // 0: Satélite PNOA Híbrido, 1: Topográfico IGN, 2: Mapa Noche
+  mapMode: 0, // 0: Satélite PNOA Híbrido, 1: Topográfico IGN, 2: Mapa Noche xxxxxxxxxxxxxx
 
   init() {
     this.map = new maplibregl.Map({
@@ -216,16 +216,22 @@ const MapController = {
   },
 
   toggleSatellite() {
-    this.mapMode = (this.mapMode + 1) % 3;
+    this.mapMode = (this.mapMode + 1) % 4;
     const mapEl = document.getElementById('map');
 
     this.map.setLayoutProperty('pnoa-layer', 'visibility', this.mapMode === 0 ? 'visible' : 'none');
     this.map.setLayoutProperty('ign-labels-layer', 'visibility', this.mapMode === 0 ? 'visible' : 'none');
     this.map.setLayoutProperty('ign-topo-layer', 'visibility', this.mapMode === 1 ? 'visible' : 'none');
-    this.map.setLayoutProperty('osm-tiles-layer', 'visibility', this.mapMode === 2 ? 'visible' : 'none');
+    this.map.setLayoutProperty('osm-tiles-layer', 'visibility', (this.mapMode === 2 || this.mapMode === 3) ? 'visible' : 'none');
+    this.map.setLayoutProperty('light-tiles-layer', 'visibility', this.mapMode === 3 ? 'visible' : 'none');
 
-    mapEl.classList.toggle('satellite-mode', this.mapMode !== 2);
-    const names = ['Satélite PNOA (Máximo Detalle)', 'Topográfico IGN (Cortijos)', 'Mapa Noche'];
+    mapEl.classList.toggle('satellite-mode', this.mapMode === 0 || this.mapMode === 1);
+    const names = [
+      'Satélite PNOA (Máximo Detalle)',
+      'Topográfico IGN (Cortijos)',
+      'Mapa Noche',
+      '🌌 Contaminación Lumínica (Cielos Oscuros)'
+    ];
     document.getElementById('status-msg').textContent = `Vista activa: ${names[this.mapMode]}`;
     return this.mapMode === 0;
   },

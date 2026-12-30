@@ -150,28 +150,34 @@ const UI = {
     }
   },
 
-  renderResultsList() {
+   renderResultsList() {
     const container = document.getElementById('results-list');
     container.innerHTML = '';
 
-    const filtered = this.currentFilter === 'all'
-      ? this.allHitos
-      : this.allHitos.filter(h => h.category === this.currentFilter);
+    let filtered = [];
+    if (this.currentFilter === 'favorites') {
+      filtered = (typeof Favorites !== 'undefined') ? Favorites.getAll() : [];
+    } else if (this.currentFilter === 'all') {
+      filtered = this.allHitos;
+    } else {
+      filtered = this.allHitos.filter(h => h.category === this.currentFilter);
+    }
 
     if (filtered.length === 0) {
-      container.innerHTML = '<p class="status-text">No hay hitos en esta categoría dentro del radio.</p>';
+      container.innerHTML = '<p class="status-text">No hay hitos en esta categoría.</p>';
       return;
     }
 
     filtered.forEach(hito => {
       const card = document.createElement('div');
       card.className = 'hito-card';
+      const distLabel = hito.distance !== undefined ? `${hito.distance} km` : '⭐';
       card.innerHTML = `
         <div class="hito-info">
           <h3>${hito.name}</h3>
           <div class="hito-meta">${hito.label}</div>
         </div>
-        <div class="hito-dist">${hito.distance} km</div>
+        <div class="hito-dist">${distLabel}</div>
       `;
       card.addEventListener('click', () => this.openDetail(hito));
       container.appendChild(card);
@@ -191,9 +197,10 @@ const UI = {
       <h1 class="detail-title">${hito.name}</h1>
       <span class="detail-tag">${hito.label} • A ${hito.distance} km</span>
 
-      <div class="detail-actions-row">
-        <button id="btn-focus-hito-map" class="action-btn-map">🗺️ Ver en Mapa</button>
-        <a href="${navUrl}" target="_blank" class="action-btn-gps">🧭 Cómo llegar</a>
+            <div class="detail-actions-row">
+        <button id="btn-focus-hito-map" class="action-btn-map">🗺️ Mapa</button>
+        <a href="${navUrl}" target="_blank" class="action-btn-gps">🧭 GPS</a>
+        <button id="btn-toggle-fav" class="action-btn-gps" style="background:#1e293b; border:1px solid var(--border); flex:0 0 54px; font-size:1.1rem;" title="Guardar en Favoritos">🤍</button>
       </div>
 
       <div class="info-box">
@@ -242,15 +249,34 @@ const UI = {
 
     document.getElementById('btn-focus-hito-map').addEventListener('click', () => {
       MapController.focusHito(hito);
+    const favBtn = document.getElementById('btn-toggle-fav');
+    if (favBtn && typeof Favorites !== 'undefined') {
+      favBtn.textContent = Favorites.isFavorite(hito) ? '❤️' : '🤍';
+      favBtn.addEventListener('click', () => {
+        const isNowFav = Favorites.toggle(hito);
+        favBtn.textContent = isNowFav ? '❤️' : '🤍';
+      });
+    }
+
     });
 
-    // Si es hito de comunidad, botón discreto abajo por si se quiere borrar el hito entero
-    if (hito.category === 'community' && hito.firebaseId) {
+        if (hito.category === 'community' && hito.firebaseId) {
+      const commRow = document.createElement('div');
+      commRow.style.cssText = 'display:flex; gap:8px; margin-top:8px;';
+
+      const editHitoBtn = document.createElement('button');
+      editHitoBtn.textContent = '✏️ Editar Datos';
+      editHitoBtn.style.cssText = 'flex:1; padding:10px; border-radius:10px; background:rgba(245,158,11,0.18); color:#fcd34d; border:1px solid var(--accent); font-size:0.82rem; font-weight:700; cursor:pointer;';
+      editHitoBtn.addEventListener('click', () => Community.editHito(hito));
+
       const delHitoBtn = document.createElement('button');
-      delHitoBtn.textContent = '🗑️ Eliminar Hito Completo';
-      delHitoBtn.style.cssText = 'width:100%; margin-top:8px; padding:10px; border-radius:10px; background:rgba(239,68,68,0.12); color:#fca5a5; border:1px solid rgba(239,68,68,0.4); font-size:0.82rem; font-weight:700; cursor:pointer;';
+      delHitoBtn.textContent = '🗑️ Eliminar';
+      delHitoBtn.style.cssText = 'flex:1; padding:10px; border-radius:10px; background:rgba(239,68,68,0.12); color:#fca5a5; border:1px solid rgba(239,68,68,0.4); font-size:0.82rem; font-weight:700; cursor:pointer;';
       delHitoBtn.addEventListener('click', () => Community.deleteHito(hito.firebaseId));
-      container.appendChild(delHitoBtn);
+
+      commRow.appendChild(editHitoBtn);
+      commRow.appendChild(delHitoBtn);
+      container.appendChild(commRow);
     }
 
     // Cargar fotos (comunidad + web)
