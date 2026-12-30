@@ -4,7 +4,7 @@ const Geocoder = {
     const p = 'https:/' + '/';
     const cleanQ = query.trim();
 
-    // Si pegas coordenadas directamente (ej: 37.4512, -5.6310)
+    // 1. Si pegas coordenadas directamente (ej: 37.4512, -5.6310)
     const coordMatch = cleanQ.match(/^(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)$/);
     if (coordMatch) {
       return [{
@@ -18,18 +18,18 @@ const Geocoder = {
       ? MapController.map.getCenter()
       : { lat: 37.47, lng: -5.64 };
 
-    // 1. Nomenclátor Geográfico Nacional (IGN España) con puente CORS para funcionar en PC y móvil
-    const ignPromise = this.searchIGN(cleanQ, center);
+    // 2. Búsqueda directa en OpenStreetMap / Overpass en un radio de 80 km alrededor de tu mapa (caza cortijos, haciendas y conventos aunque Nominatim los ignore)
+    const overpassPromise = this.searchOverpassByName(cleanQ, center.lat, center.lng);
 
-    // 2. Nominatim limitado estrictamente a ESPAÑA (countrycodes=es)
-    const osmUrl = `${p}nominatim.openstreetmap` + `.org/search?format=json&countrycodes=es&q=${encodeURIComponent(cleanQ)}&limit=5&addressdetails=1`;
+    // 3. Nominatim limitado estrictamente a ESPAÑA (countrycodes=es)
+    const osmUrl = `${p}nominatim.openstreetmap` + `.org/search?format=json&countrycodes=es&q=${encodeURIComponent(cleanQ)}&limit=6&addressdetails=1`;
     const osmPromise = fetch(osmUrl, { headers: { 'Accept-Language': 'es' } })
       .then(r => r.json())
       .catch(() => []);
 
-    const [ignResults, osmResults] = await Promise.all([ignPromise, osmPromise]);
+    const [localMatches, osmResults] = await Promise.all([overpassPromise, osmPromise]);
 
-    const combined = [...ignResults];
+    const combined = [...localMatches];
     osmResults.forEach(osm => {
       const oLat = parseFloat(osm.lat);
       const oLon = parseFloat(osm.lon);
@@ -46,54 +46,43 @@ const Geocoder = {
     return combined.slice(0, 8);
   },
 
-  async searchIGN(cleanQ, center) {
+  async searchOverpassByName(cleanQ, centerLat, centerLon) {
     try {
-      const p = 'https:/' + '/';
-      const words = cleanQ.split(/\s+/).filter(w => w.length > 3 && !['hacienda', 'cortijo', 'castillo', 'ermita', 'monasterio', 'convento', 'ruinas'].includes(w.toLowerCase()));
+      // Extraer palabra clave principal (ej. de "hacienda los guiris" saca "guiris")
+      const words = cleanQ.split(/\s+/).filter(w => w.length > 3 && !['hacienda', 'cortijo', 'castillo', 'ermita', 'monasterio', 'convento', 'ruinas', 'casa'].includes(w.toLowerCase()));
       const term = words.length > 0 ? words[words.length - 1] : cleanQ;
 
-      const xmlFilter = `<Filter><PropertyIsLike wildCard="*" singleChar="." escape="!"><PropertyName>gn:name/gn:GeographicalName/gn:spelling/gn:SpellingOfName/gn:text</PropertyName><Literal>*${term}*</Literal></PropertyIsLike></Filter>`;
-      const rawIgnUrl = `${p}www.ign` + `.es/wfs-inspire/ngbe?SERVICE=WFS&VERSION=1.1.0&REQUEST=GetFeature&TYPENAME=gn:NamedPlace&MAXFEATURES=40&FILTER=${encodeURIComponent(xmlFilter)}`;
+      const q = `
+        [out:json][timeout:15];
+        nwr["name"~"${term}",i](around:80000,${centerLat},${centerLon});
+        out center 10;
+      `;
+      const res = await fetch(CONFIG.overpassUrl, {
+        method: 'POST',
+        body: 'data=' + encodeURIComponent(q)
+      });
+      const data = await res.json();
+      if (!data.elements) return [];
 
-      // Puente CORS público para evitar bloqueos en navegador/móvil
-      const proxyUrl = `${p}api.allorigins` + `.win/raw?url=${encodeURIComponent(rawIgnUrl)}`;
-
-      const res = await fetch(proxyUrl);
-      const xmlText = await res.text();
-      const parser = new DOMParser();
-      const xmlDoc = parser.parseFromString(xmlText, 'text/xml');
-
-      const members = Array.from(xmlDoc.getElementsByTagNameNS('*', 'NamedPlace'));
-      const results = [];
-
-      members.forEach(node => {
-        const textNode = node.getElementsByTagNameNS('*', 'text')[0];
-        const posNode = node.getElementsByTagNameNS('*', 'pos')[0];
-        if (!textNode || !posNode) return;
-
-        const name = textNode.textContent.trim();
-        const coords = posNode.textContent.trim().split(/\s+/);
-        const lat = parseFloat(coords[0]);
-        const lon = parseFloat(coords[1]);
-        if (isNaN(lat) || isNaN(lon)) return;
-
-        const dist = (typeof Search !== 'undefined')
-          ? Search.calcDistanceKm(center.lat, center.lng, lat, lon)
-          : 9999;
-
-        results.push({
-          display_name: `🗺️ [IGN Topográfico] ${name} (a ${dist} km)`,
+      return data.elements.map(el => {
+        const lat = el.lat || (el.center && el.center.lat);
+        const lon = el.lon || (el.center && el.center.lon);
+        const name = (el.tags && (el.tags.name || el.tags['name:es'])) || term;
+        const dist = (lat && lon && typeof Search !== 'undefined')
+          ? Search.calcDistanceKm(centerLat, centerLon, lat, lon)
+          : 0;
+        return {
+          display_name: `📍 ${name} (a ${dist} km de tu vista)`,
           lat: lat,
           lon: lon,
           dist: dist
-        });
-      });
-
-      return results.sort((a, b) => a.dist - b.dist).slice(0, 6);
-    } catch (e) {
-      console.warn('Error leyendo IGN:', e);
+        };
+      })
+      .filter(i => i.lat && i.lon)
+      .sort((a, b) => a.dist - b.dist)
+      .slice(0, 5);
+    } catch {
       return [];
     }
   }
 };
-
