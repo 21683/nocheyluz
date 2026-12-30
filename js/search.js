@@ -2,7 +2,7 @@ const Search = {
   async findHitos(lat, lon, radiusKm) {
     const radiusMeters = radiusKm * 1000;
 
-    // Recuperamos 'nwr' en monumentos/monasterios/ruinas (así salen conjuntos como el Convento de los Frailes) y excluimos gasolineras (amenity=fuel)
+    // Sin ^...$ estricto para capturar etiquetas compuestas (ej. monastery;ruins) como el Convento de los Frailes
     const query = `
       [out:json][timeout:25];
       (
@@ -10,12 +10,12 @@ const Search = {
         nwr["disused"="yes"]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
         nwr["ruins"="yes"]["historic"!="archaeological_site"]["highway"!~"."]["natural"!~"."](around:${radiusMeters},${lat},${lon});
         nwr["abandoned:building"]["abandoned:building"!~"house|residential"](around:${radiusMeters},${lat},${lon});
-        nwr["building"~"^(ruins|monastery|chapel|castle)$"](around:${radiusMeters},${lat},${lon});
-        nwr["railway"~"^(abandoned|disused)$"]["building"!~""](around:${radiusMeters},${lat},${lon});
-        nwr["historic"~"^(ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge)$"](around:${radiusMeters},${lat},${lon});
+        nwr["building"~"ruins|monastery|chapel|castle"](around:${radiusMeters},${lat},${lon});
+        nwr["railway"~"abandoned|disused"]["building"!~""](around:${radiusMeters},${lat},${lon});
+        nwr["historic"~"ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge"](around:${radiusMeters},${lat},${lon});
         nwr["historic"="tower"]["tower:type"!~"lighting|communication|power"](around:${radiusMeters},${lat},${lon});
-        nwr["amenity"~"^(place_of_worship|monastery)$"](around:${radiusMeters},${lat},${lon});
-        nwr["man_made"~"^(windmill|watermill|lighthouse|chimney)$"](around:${radiusMeters},${lat},${lon});
+        nwr["amenity"~"place_of_worship|monastery"](around:${radiusMeters},${lat},${lon});
+        nwr["man_made"~"windmill|watermill|lighthouse|chimney"](around:${radiusMeters},${lat},${lon});
         nw["name"~"Castillo|Alcázar|Monasterio|Hacienda|Cortijo|Ermita|Convento|Ruina|Molino|Bodega|Fábrica|Acueducto|Santuario|Alhonoz|Frailes|Guiris|Güiris",i]["highway"!~"."]["railway"!~"."]["landuse"!~"."]["natural"!~"."]["waterway"!~"."]["boundary"!~"."]["place"!~"."]["amenity"!="fuel"](around:${radiusMeters},${lat},${lon});
       );
       out center tags;
@@ -59,7 +59,7 @@ const Search = {
 
       const tags = el.tags || {};
 
-      // Excluir gasolineras (fuel), vías, ferrocarriles activos, parcelas, negocios y hoteles
+      // Excluir gasolineras, vías, ferrocarriles activos, parcelas, comercios y hoteles
       if (
         tags.highway || tags.landuse || tags.natural || tags.waterway || tags.boundary || tags.place ||
         (tags.railway && tags.railway !== 'abandoned' && tags.railway !== 'disused') ||
