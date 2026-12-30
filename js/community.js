@@ -209,6 +209,100 @@ const Community = {
       .filter(h => h.distance <= radiusKm);
   },
 
+    async addPhotosToHito(hito, fileList) {
+    const files = Array.from(fileList).slice(0, 5);
+    if (files.length === 0) return null;
+
+    const newCompressed = [];
+    for (const f of files) {
+      const c = await this.compressImage(f);
+      if (c) newCompressed.push(c);
+    }
+    if (newCompressed.length === 0) return null;
+
+    // Unificar fotos previas si las tenía
+    const existing = [];
+    if (Array.isArray(hito.customPhotos)) existing.push(...hito.customPhotos);
+    if (hito.customPhoto) existing.push(hito.customPhoto);
+    const updatedPhotos = [...existing, ...newCompressed];
+
+    if (hito.category === 'community' && hito.firebaseId) {
+      // Actualizar hito existente en Firebase
+      const patchUrl = 'https:/' + '/' + DB_HOST + `/hitos/${hito.firebaseId}.json`;
+      await fetch(patchUrl, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customPhotos: updatedPhotos, customPhoto: null })
+      });
+      await this.syncFromCloud();
+      hito.customPhotos = updatedPhotos;
+      delete hito.customPhoto;
+      return updatedPhotos;
+    } else {
+      // Si era un hito público del mapa, guardarlo en la nube con sus nuevas fotos
+      const newEntry = {
+        id: 'comm-' + Date.now(),
+        name: hito.name.startsWith('⭐') ? hito.name : `⭐ ${hito.name}`,
+        lat: hito.lat,
+        lon: hito.lon,
+        category: 'community',
+        label: '⭐ Comunidad • ' + (hito.label || 'Hito con fotos'),
+        locality: hito.locality || 'Entorno rural',
+        elevation: hito.elevation || 'Ver en mapa',
+        access: hito.access || 'Consultar acceso',
+        description: hito.description || 'Hito enriquecido con fotos por la comunidad.',
+        customPhotos: updatedPhotos,
+        createdAt: new Date().toISOString()
+      };
+      await fetch(DB_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newEntry)
+      });
+      await this.syncFromCloud();
+      return updatedPhotos;
+    }
+  },
+
+  async removePhotoFromHito(hito, photoSrc) {
+    if (hito.category === 'community' && hito.firebaseId) {
+      const existing = [];
+      if (Array.isArray(hito.customPhotos)) existing.push(...hito.customPhotos);
+      if (hito.customPhoto) existing.push(hito.customPhoto);
+
+      const updated = existing.filter(src => src !== photoSrc);
+      const patchUrl = 'https:/' + '/' + DB_HOST + `/hitos/${hito.firebaseId}.json`;
+      await fetch(patchUrl, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customPhotos: updated, customPhoto: null })
+      });
+      await this.syncFromCloud();
+      hito.customPhotos = updated;
+      delete hito.customPhoto;
+    } else {
+      Media.hideWebPhoto(photoSrc);
+    }
+  },
+
+  async deleteHito(firebaseId) {
+    if (!firebaseId) return;
+    if (!confirm('¿Seguro que quieres borrar este hito completo de la nube?')) return;
+
+    try {
+      const delUrl = 'https:/' + '/' + DB_HOST + `/hitos/${firebaseId}.json`;
+      const res = await fetch(delUrl, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Error al borrar');
+
+      await this.syncFromCloud();
+      alert('Hito eliminado.');
+      UI.showScreen('screen-map');
+      if (MapController.currentPin) UI.handleSearch();
+    } catch {
+      alert('No se pudo borrar ahora mismo.');
+    }
+  },
+
   shareCommunityPack() {
     if (this.cloudHitos.length === 0) return alert('Aún no hay hitos compartidos en la nube.');
     const summary = this.cloudHitos.map(h => `• ${h.name} (${h.lat.toFixed(5)}, ${h.lon.toFixed(5)}) - ${h.access}`).join('\n');

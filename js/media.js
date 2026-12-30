@@ -1,6 +1,25 @@
 const Media = {
+  BLACKLIST_KEY: 'nocheyluz_hidden_photos',
+
+  getBlacklist() {
+    try {
+      return JSON.parse(localStorage.getItem(this.BLACKLIST_KEY)) || [];
+    } catch {
+      return [];
+    }
+  },
+
+  hideWebPhoto(url) {
+    const list = this.getBlacklist();
+    if (!list.includes(url)) {
+      list.push(url);
+      localStorage.setItem(this.BLACKLIST_KEY, JSON.stringify(list));
+    }
+  },
+
   async fetchPhotos(name, lat, lon) {
     const photos = [];
+    const blacklist = this.getBlacklist();
     const p = 'https:/' + '/';
 
     try {
@@ -12,13 +31,14 @@ const Media = {
 
       if (data.query && data.query.pages) {
         Object.values(data.query.pages).forEach(pg => {
-          if (pg.thumbnail && pg.thumbnail.source && !photos.includes(pg.thumbnail.source)) {
-            photos.push(pg.thumbnail.source);
+          const src = pg.thumbnail && pg.thumbnail.source;
+          if (src && !blacklist.includes(src) && !photos.includes(src)) {
+            photos.push(src);
           }
         });
       }
 
-      // 2. Buscar varias fotos por nombre en Wikimedia Commons
+      // 2. Buscar fotos por nombre en Wikimedia Commons
       if (name && !name.includes('Sin nombre') && !name.includes('abandonada')) {
         const cleanName = name.replace('⭐ ', '');
         const commonsApi = p + 'commons.wiki' + 'media.org/w/api.php';
@@ -29,7 +49,7 @@ const Media = {
         if (data2.query && data2.query.pages) {
           Object.values(data2.query.pages).forEach(pg => {
             const url = pg.imageinfo && pg.imageinfo[0] && pg.imageinfo[0].thumburl;
-            if (url && !url.endsWith('.svg') && !url.endsWith('.pdf') && !photos.includes(url)) {
+            if (url && !blacklist.includes(url) && !url.endsWith('.svg') && !url.endsWith('.pdf') && !photos.includes(url)) {
               photos.push(url);
             }
           });

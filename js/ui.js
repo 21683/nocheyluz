@@ -244,7 +244,16 @@ const UI = {
       MapController.focusHito(hito);
     });
 
-    // Cargar todas las fotos (comunidad múltiple, foto única antigua o Wikimedia)
+    // Si es hito de comunidad, botón discreto abajo por si se quiere borrar el hito entero
+    if (hito.category === 'community' && hito.firebaseId) {
+      const delHitoBtn = document.createElement('button');
+      delHitoBtn.textContent = '🗑️ Eliminar Hito Completo';
+      delHitoBtn.style.cssText = 'width:100%; margin-top:8px; padding:10px; border-radius:10px; background:rgba(239,68,68,0.12); color:#fca5a5; border:1px solid rgba(239,68,68,0.4); font-size:0.82rem; font-weight:700; cursor:pointer;';
+      delHitoBtn.addEventListener('click', () => Community.deleteHito(hito.firebaseId));
+      container.appendChild(delHitoBtn);
+    }
+
+    // Cargar fotos (comunidad + web)
     let photoList = [];
     if (Array.isArray(hito.customPhotos)) photoList.push(...hito.customPhotos);
     if (hito.customPhoto) photoList.push(hito.customPhoto);
@@ -252,19 +261,85 @@ const UI = {
     const webPhotos = await Media.fetchPhotos(hito.name, hito.lat, hito.lon);
     photoList = [...photoList, ...webPhotos];
 
-    if (photoList.length > 0) {
+    const renderCarousel = () => {
       const slot = document.getElementById('photo-slot');
+      if (!slot) return;
+
       slot.innerHTML = `
-        <div class="photo-carousel">
-          ${photoList.map((src, idx) => `<img src="${src}" alt="${hito.name} ${idx + 1}" class="carousel-img">`).join('')}
+        <div class="photo-carousel" id="detail-carousel">
+          ${photoList.map((src, idx) => `<img src="${src}" data-src="${src}" alt="Foto ${idx + 1}" class="carousel-img">`).join('')}
+          <label class="add-photo-card" title="Añadir más fotos desde galería">
+            <span style="font-size:2rem; color:var(--accent);">+</span>
+            <span style="font-size:0.8rem; font-weight:700; color:var(--text-main); text-align:center;">Añadir fotos</span>
+            <input type="file" id="detail-add-photos" accept="image/*" multiple style="display:none;">
+          </label>
         </div>
-        <p class="photo-hint">👆 Toca cualquier foto para ampliarla (${photoList.length} disponible${photoList.length > 1 ? 's' : ''})</p>
+        <div id="photo-delete-bar" class="hidden" style="margin-bottom:8px; text-align:center;">
+          <button id="btn-confirm-del-photo" style="background:#dc2626; color:#fff; border:none; padding:9px 16px; border-radius:10px; font-weight:800; font-size:0.85rem; cursor:pointer;">🗑️ Borrar foto seleccionada</button>
+        </div>
+        <p class="photo-hint">👆 Toca para ampliar • Mantén pulsada una foto para borrarla</p>
       `;
 
+      let selectedPhotoSrc = null;
+      let pressTimer = null;
+
       slot.querySelectorAll('.carousel-img').forEach(imgEl => {
-        imgEl.addEventListener('click', () => this.openLightbox(imgEl.src));
+        const src = imgEl.dataset.src;
+
+        const startPress = () => {
+          pressTimer = setTimeout(() => {
+            slot.querySelectorAll('.carousel-img').forEach(i => i.style.outline = 'none');
+            imgEl.style.outline = '3px solid #ef4444';
+            selectedPhotoSrc = src;
+            document.getElementById('photo-delete-bar').classList.remove('hidden');
+          }, 550);
+        };
+
+        const cancelPress = () => clearTimeout(pressTimer);
+
+        imgEl.addEventListener('touchstart', startPress);
+        imgEl.addEventListener('mousedown', startPress);
+        imgEl.addEventListener('touchend', cancelPress);
+        imgEl.addEventListener('mouseup', cancelPress);
+        imgEl.addEventListener('touchmove', cancelPress);
+
+        imgEl.addEventListener('click', () => {
+          if (selectedPhotoSrc === src) {
+            imgEl.style.outline = 'none';
+            selectedPhotoSrc = null;
+            document.getElementById('photo-delete-bar').classList.add('hidden');
+          } else {
+            this.openLightbox(src);
+          }
+        });
       });
-    }
+
+      // Acción botón borrar foto seleccionada
+      const delPhotoBtn = document.getElementById('btn-confirm-del-photo');
+      if (delPhotoBtn) {
+        delPhotoBtn.addEventListener('click', async () => {
+          if (!selectedPhotoSrc) return;
+          delPhotoBtn.textContent = '⏳ Borrando...';
+          await Community.removePhotoFromHito(hito, selectedPhotoSrc);
+          photoList = photoList.filter(s => s !== selectedPhotoSrc);
+          renderCarousel();
+        });
+      }
+
+      // Acción tarjeta "+ Añadir fotos" al final del carrusel
+      const addInput = document.getElementById('detail-add-photos');
+      if (addInput) {
+        addInput.addEventListener('change', async (e) => {
+          if (!e.target.files || e.target.files.length === 0) return;
+          slot.querySelector('.photo-hint').textContent = '⏳ Subiendo fotos nuevas...';
+          await Community.addPhotosToHito(hito, e.target.files);
+          // Reabrir ficha actualizada
+          this.openDetail(hito);
+        });
+      }
+    };
+
+    renderCarousel();
   },
 
   openLightbox(src) {
