@@ -2,7 +2,7 @@ const Search = {
   async findHitos(lat, lon, radiusKm) {
     const radiusMeters = radiusKm * 1000;
 
-    // Sin ^...$ estricto para capturar etiquetas compuestas (ej. monastery;ruins) como el Convento de los Frailes
+    // Incluye landuse=religious (donde suelen etiquetar conventos/monasterios en España) y edificios singulares
     const query = `
       [out:json][timeout:25];
       (
@@ -11,6 +11,7 @@ const Search = {
         nwr["ruins"="yes"]["historic"!="archaeological_site"]["highway"!~"."]["natural"!~"."](around:${radiusMeters},${lat},${lon});
         nwr["abandoned:building"]["abandoned:building"!~"house|residential"](around:${radiusMeters},${lat},${lon});
         nwr["building"~"ruins|monastery|chapel|castle"](around:${radiusMeters},${lat},${lon});
+        nwr["landuse"="religious"](around:${radiusMeters},${lat},${lon});
         nwr["railway"~"abandoned|disused"]["building"!~""](around:${radiusMeters},${lat},${lon});
         nwr["historic"~"ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge"](around:${radiusMeters},${lat},${lon});
         nwr["historic"="tower"]["tower:type"!~"lighting|communication|power"](around:${radiusMeters},${lat},${lon});
@@ -59,9 +60,10 @@ const Search = {
 
       const tags = el.tags || {};
 
-      // Excluir gasolineras, vías, ferrocarriles activos, parcelas, comercios y hoteles
+      // Permitimos landuse=religious, pero excluimos el resto de parcelas, vías, ferrocarriles activos, negocios y hoteles
       if (
-        tags.highway || tags.landuse || tags.natural || tags.waterway || tags.boundary || tags.place ||
+        tags.highway || (tags.landuse && tags.landuse !== 'religious') ||
+        tags.natural || tags.waterway || tags.boundary || tags.place ||
         (tags.railway && tags.railway !== 'abandoned' && tags.railway !== 'disused') ||
         tags.power || tags['tower:type'] === 'lighting' || tags['tower:type'] === 'communication' ||
         tags.historic === 'archaeological_site' || tags.historic === 'tomb' || tags.historic === 'wayside_cross' ||
@@ -156,7 +158,7 @@ const Search = {
     if (
       tags.amenity === 'place_of_worship' || tags.historic === 'church' || tags.historic === 'chapel' ||
       tags.historic === 'monastery' || tags.building === 'monastery' || tags.building === 'chapel' ||
-      lowName.includes('iglesia') || lowName.includes('ermita') ||
+      tags.landuse === 'religious' || lowName.includes('iglesia') || lowName.includes('ermita') ||
       lowName.includes('monasterio') || lowName.includes('convento') || lowName.includes('frailes')
     ) {
       return { type: 'historic', subType: 'church', label: '⛪ Iglesia / Ermita / Monasterio' };
@@ -165,7 +167,9 @@ const Search = {
   },
 
   guessName(tags) {
-    if (tags.historic === 'monastery' || tags.building === 'monastery') return 'Monasterio / Convento (Sin nombre en mapa)';
+    if (tags.historic === 'monastery' || tags.building === 'monastery' || tags.landuse === 'religious') {
+      return 'Monasterio / Convento (Sin nombre en mapa)';
+    }
     if (tags.abandoned === 'yes' || tags.ruins === 'yes' || tags['abandoned:building'] || tags.building === 'ruins') {
       return 'Edificio / Ruina abandonada (Sin nombre)';
     }
