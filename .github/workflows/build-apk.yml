@@ -1,4 +1,4 @@
-name: Compilar APK Android NocheYLuz
+name: Compilar APK y AAB Play Store NocheYLuz
 
 on:
   push:
@@ -24,6 +24,9 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Instalar herramientas de imagen
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+
       - name: Instalar Capacitor y preparar web
         run: |
           mkdir -p www
@@ -31,8 +34,25 @@ jobs:
           cp -r css www/
           cp -r js www/
           if [ -f portada.jpg ]; then cp portada.jpg www/; fi
+          if [ -f privacidad.html ]; then cp privacidad.html www/; fi
           npm install
           npx cap add android
+
+      - name: Generar iconos personalizados de Android si existe icon.png
+        run: |
+          if [ -f icon.png ]; then
+            RES="android/app/src/main/res"
+            convert icon.png -resize 48x48 $RES/mipmap-mdpi/ic_launcher.png
+            convert icon.png -resize 48x48 $RES/mipmap-mdpi/ic_launcher_round.png
+            convert icon.png -resize 72x72 $RES/mipmap-hdpi/ic_launcher.png
+            convert icon.png -resize 72x72 $RES/mipmap-hdpi/ic_launcher_round.png
+            convert icon.png -resize 96x96 $RES/mipmap-xhdpi/ic_launcher.png
+            convert icon.png -resize 96x96 $RES/mipmap-xhdpi/ic_launcher_round.png
+            convert icon.png -resize 144x144 $RES/mipmap-xxhdpi/ic_launcher.png
+            convert icon.png -resize 144x144 $RES/mipmap-xxhdpi/ic_launcher_round.png
+            convert icon.png -resize 192x192 $RES/mipmap-xxxhdpi/ic_launcher.png
+            convert icon.png -resize 192x192 $RES/mipmap-xxxhdpi/ic_launcher_round.png
+          fi
 
       - name: Dar permisos de GPS y Camara en AndroidManifest
         run: |
@@ -40,14 +60,16 @@ jobs:
           sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n    <uses-permission android:name="android.permission.CAMERA" \/>/' $MANIFEST
           npx cap sync android
 
-      - name: Compilar APK instalable
+      - name: Compilar APK instalable y AAB para Google Play
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleDebug bundleRelease
 
-      - name: Subir APK lista para descargar
+      - name: Subir APK y paquete AAB de Play Store
         uses: actions/upload-artifact@v4
         with:
-          name: NocheYLuz-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: NocheYLuz-Android-Pack
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/bundle/release/app-release.aab
