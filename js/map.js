@@ -4,7 +4,7 @@ const MapController = {
   hitoMarkers: [],
   currentPin: null,
   is3D: true,
-  mapMode: 0, // 0: Satélite PNOA, 1: Topográfico IGN, 2: Mapa Noche, 3: Contaminación Lumínica
+  mapMode: 0, // 0: Satélite PNOA Híbrido, 1: Topográfico IGN, 2: Mapa Noche 
 
   init() {
     this.map = new maplibregl.Map({
@@ -12,14 +12,15 @@ const MapController = {
       style: CONFIG.mapStyle,
       center: CONFIG.defaultCenter,
       zoom: CONFIG.defaultZoom,
-      pitch: 55,
+      pitch: 50,
       bearing: 0
     });
 
-    this.map.on('load', () => {
+        this.map.on('load', () => {
       document.getElementById('map').classList.add('satellite-mode');
       this.setupRadiusLayer();
       this.setupAstroLayer();
+      // Activar relieve 3D real de montañas y cerros
       if (this.map.getSource('terrain-dem')) {
         this.map.setTerrain({ source: 'terrain-dem', exaggeration: 1.5 });
       }
@@ -104,6 +105,7 @@ const MapController = {
     });
   },
 
+  // Dibuja 4 líneas de 3 km saliendo del hito: Salida/Puesta Sol (Naranja/Rojo) y Salida/Puesta Luna (Cian/Azul)
   showAstroRays(hito, astro, dateStr) {
     UI.showScreen('screen-map');
     const source = this.map.getSource('astro-rays');
@@ -137,7 +139,7 @@ const MapController = {
     this.map.flyTo({
       center: [hito.lon, hito.lat],
       zoom: 15,
-      pitch: 0,
+      pitch: 0, // Vista cenital 2D para ver los ángulos exactos de disparo
       duration: 900
     });
     this.is3D = false;
@@ -211,7 +213,7 @@ const MapController = {
     document.getElementById('status-msg').textContent = `📍 Mostrando: ${hito.name} (${hito.distance} km)`;
   },
 
-  toggle3D() {
+    toggle3D() {
     this.is3D = !this.is3D;
     if (this.map.getSource('terrain-dem')) {
       this.map.setTerrain(this.is3D ? { source: 'terrain-dem', exaggeration: 1.5 } : null);
@@ -224,21 +226,11 @@ const MapController = {
     this.mapMode = (this.mapMode + 1) % 4;
     const mapEl = document.getElementById('map');
 
-    if (this.map.getLayer('pnoa-layer')) {
-      this.map.setLayoutProperty('pnoa-layer', 'visibility', this.mapMode === 0 ? 'visible' : 'none');
-    }
-    if (this.map.getLayer('ign-labels-layer')) {
-      this.map.setLayoutProperty('ign-labels-layer', 'visibility', this.mapMode === 0 ? 'visible' : 'none');
-    }
-    if (this.map.getLayer('ign-topo-layer')) {
-      this.map.setLayoutProperty('ign-topo-layer', 'visibility', this.mapMode === 1 ? 'visible' : 'none');
-    }
-    if (this.map.getLayer('osm-tiles-layer')) {
-      this.map.setLayoutProperty('osm-tiles-layer', 'visibility', (this.mapMode === 2 || this.mapMode === 3) ? 'visible' : 'none');
-    }
-    if (this.map.getLayer('light-tiles-layer')) {
-      this.map.setLayoutProperty('light-tiles-layer', 'visibility', this.mapMode === 3 ? 'visible' : 'none');
-    }
+    this.map.setLayoutProperty('pnoa-layer', 'visibility', this.mapMode === 0 ? 'visible' : 'none');
+    this.map.setLayoutProperty('ign-labels-layer', 'visibility', this.mapMode === 0 ? 'visible' : 'none');
+    this.map.setLayoutProperty('ign-topo-layer', 'visibility', this.mapMode === 1 ? 'visible' : 'none');
+    this.map.setLayoutProperty('osm-tiles-layer', 'visibility', (this.mapMode === 2 || this.mapMode === 3) ? 'visible' : 'none');
+    this.map.setLayoutProperty('light-tiles-layer', 'visibility', this.mapMode === 3 ? 'visible' : 'none');
 
     mapEl.classList.toggle('satellite-mode', this.mapMode === 0 || this.mapMode === 1);
     const names = [

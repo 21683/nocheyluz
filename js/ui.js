@@ -1,9 +1,8 @@
 const UI = {
   allHitos: [],
   currentFilter: 'all',
-  geoTimer: null,
 
-  init() {
+   init() {
     this.initSplash();
     MapController.init();
     this.bindEvents();
@@ -23,115 +22,104 @@ const UI = {
   },
 
   bindEvents() {
-    const on = (id, ev, fn) => {
-      const el = document.getElementById(id);
-      if (el) el.addEventListener(ev, fn);
-    };
-
-    on('radius-slider', 'input', (e) => {
-      const val = parseInt(e.target.value, 10);
-      const rVal = document.getElementById('radius-value');
-      if (rVal) rVal.textContent = val;
+    const slider = document.getElementById('radius-slider');
+    const radiusVal = document.getElementById('radius-value');
+    slider.addEventListener('input', () => {
+      radiusVal.textContent = slider.value;
       if (MapController.currentPin) {
-        MapController.drawRadiusCircle(MapController.currentPin.lat, MapController.currentPin.lon, val);
+        MapController.drawRadiusCircle(MapController.currentPin.lat, MapController.currentPin.lon, parseInt(slider.value, 10));
       }
     });
 
-    on('btn-open-favs', 'click', () => {
-      this.currentFilter = 'favorites';
-      document.querySelectorAll('.filter-chip').forEach(c => {
-        c.classList.toggle('active', c.dataset.filter === 'favorites');
-      });
-      this.showScreen('screen-results');
-    });
-
-    on('btn-search', 'click', () => this.handleSearch());
-    on('btn-results', 'click', () => this.showScreen('screen-results'));
-    on('btn-back-to-map', 'click', () => this.showScreen('screen-map'));
-    on('btn-detail-to-map', 'click', () => this.showScreen('screen-map'));
-    on('btn-back-to-results', 'click', () => this.showScreen('screen-results'));
-
-    on('btn-gps', 'click', () => {
-      if (!navigator.geolocation) return alert('GPS no disponible.');
-      document.getElementById('status-msg').textContent = '📡 Localizando posición GPS...';
+    document.getElementById('btn-gps').addEventListener('click', () => {
+      if (!navigator.geolocation) return alert('Tu dispositivo no soporta GPS.');
+      document.getElementById('status-msg').textContent = 'Localizando tu posición...';
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude } = pos.coords;
-          MapController.flyTo(latitude, longitude, 14);
           MapController.setPin(latitude, longitude);
+          MapController.flyTo(latitude, longitude, 13);
         },
-        () => {
-          document.getElementById('status-msg').textContent = '⚠️ Activa el GPS en tu móvil e inténtalo de nuevo.';
-        },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+        () => alert('No se pudo obtener el GPS. Toca directamente en el mapa.')
       );
     });
 
-    on('btn-3d', 'click', (e) => {
+    const btn3D = document.getElementById('btn-3d');
+    btn3D.addEventListener('click', () => {
       const active = MapController.toggle3D();
-      e.currentTarget.classList.toggle('active', active);
+      btn3D.classList.toggle('active', active);
     });
 
-    on('btn-sat', 'click', (e) => {
-      const isSat = MapController.toggleSatellite();
-      e.currentTarget.classList.toggle('active', isSat);
-    });
+    const btnSat = document.getElementById('btn-sat');
+    if (btnSat) {
+      btnSat.addEventListener('click', () => {
+        const active = MapController.toggleSatellite();
+        btnSat.classList.toggle('active', active);
+      });
+    }
 
-    // Lupa desplegable y buscador oficial IGN
-    on('btn-toggle-place', 'click', () => {
-      const box = document.getElementById('place-search-box');
-      if (box) {
-        box.classList.toggle('hidden');
-        if (!box.classList.contains('hidden')) {
-          document.getElementById('place-input')?.focus();
+    const btnTogglePlace = document.getElementById('btn-toggle-place');
+    const placeBox = document.getElementById('place-search-box');
+    const placeInput = document.getElementById('place-input');
+    const btnGoPlace = document.getElementById('btn-go-place');
+    const suggestionsBox = document.getElementById('place-suggestions');
+
+    if (btnTogglePlace && placeBox) {
+      btnTogglePlace.addEventListener('click', () => {
+        placeBox.classList.toggle('hidden');
+        if (!placeBox.classList.contains('hidden')) placeInput.focus();
+      });
+
+      const runPlaceSearch = async () => {
+        const text = placeInput.value.trim();
+        if (!text) return;
+        suggestionsBox.innerHTML = '<div class="place-item">Buscando lugar...</div>';
+        const places = await Geocoder.searchPlace(text);
+        suggestionsBox.innerHTML = '';
+
+        if (places.length === 0) {
+          suggestionsBox.innerHTML = '<div class="place-item">No encontrado. Prueba otro nombre.</div>';
+          return;
         }
-      }
-    });
 
-    const runPlaceLookup = async (q, autoFlyFirst = false) => {
-      const box = document.getElementById('place-suggestions');
-      if (!q || q.trim().length < 2 || typeof Geocoder === 'undefined') {
-        if (box) box.style.display = 'none';
-        return;
-      }
-      if (box) {
-        box.style.display = 'block';
-        box.innerHTML = '<div class="suggestion-item">⏳ Buscando en IGN España...</div>';
-      }
-      const fn = Geocoder.search || Geocoder.searchPlace;
-      if (typeof fn === 'function') {
-        const places = await fn.call(Geocoder, q);
-        this.renderSuggestions(places);
-        if (autoFlyFirst && places && places.length > 0) {
-          const first = places[0];
-          const lat = parseFloat(first.lat);
-          const lon = parseFloat(first.lon);
-          box.style.display = 'none';
-          document.getElementById('place-search-box')?.classList.add('hidden');
-          MapController.flyTo(lat, lon, 14);
-          MapController.setPin(lat, lon);
-        }
-      }
-    };
+        places.forEach(pl => {
+          const item = document.createElement('div');
+          item.className = 'place-item';
+          item.textContent = pl.display_name;
+          item.addEventListener('click', () => {
+            const lat = parseFloat(pl.lat);
+            const lon = parseFloat(pl.lon);
+            MapController.flyTo(lat, lon, 13);
+            MapController.setPin(lat, lon);
+            placeBox.classList.add('hidden');
+            suggestionsBox.innerHTML = '';
+          });
+          suggestionsBox.appendChild(item);
+        });
+      };
 
-    on('btn-go-place', 'click', () => {
-      const q = document.getElementById('place-input')?.value || '';
-      runPlaceLookup(q, true);
-    });
+      btnGoPlace.addEventListener('click', runPlaceSearch);
+      placeInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') runPlaceSearch();
+      });
+    }
 
-    on('place-input', 'input', (e) => {
-      clearTimeout(this.geoTimer);
-      const q = e.target.value;
-      const box = document.getElementById('place-suggestions');
-      if (q.trim().length < 2) {
-        if (box) {
-          box.innerHTML = '';
-          box.style.display = 'none';
-        }
-        return;
-      }
-      this.geoTimer = setTimeout(() => runPlaceLookup(q, false), 350);
-    });
+    const btnOpenFavs = document.getElementById('btn-open-favs');
+    if (btnOpenFavs) {
+      btnOpenFavs.addEventListener('click', () => {
+        this.currentFilter = 'favorites';
+        document.querySelectorAll('.filter-chip').forEach(c => {
+          c.classList.toggle('active', c.dataset.filter === 'favorites');
+        });
+        this.showScreen('screen-results');
+      });
+    }
+
+    document.getElementById('btn-search').addEventListener('click', () => this.handleSearch());
+    document.getElementById('btn-results').addEventListener('click', () => this.showScreen('screen-results'));
+    document.getElementById('btn-back-to-map').addEventListener('click', () => this.showScreen('screen-map'));
+    document.getElementById('btn-back-to-results').addEventListener('click', () => this.showScreen('screen-results'));
+    document.getElementById('btn-detail-to-map').addEventListener('click', () => this.showScreen('screen-map'));
 
     document.querySelectorAll('.filter-chip').forEach(chip => {
       chip.addEventListener('click', () => {
@@ -141,60 +129,17 @@ const UI = {
         this.renderResultsList();
       });
     });
-
-    on('lightbox-close', 'click', () => this.closeLightbox());
-    on('photo-lightbox', 'click', (e) => {
-      if (e.target.id === 'photo-lightbox') this.closeLightbox();
-    });
   },
-
-  renderSuggestions(places) {
-    const box = document.getElementById('place-suggestions');
-    if (!box) return;
-    box.innerHTML = '';
-
-    if (!places || places.length === 0) {
-      box.style.display = 'block';
-      box.innerHTML = '<div class="suggestion-item">Sin resultados en IGN para ese nombre.</div>';
+  async handleSearch() {
+    if (!MapController.currentPin) {
+      alert('Primero toca en el mapa (o pulsa 📍) para poner el pin de inicio.');
       return;
     }
 
-    box.style.display = 'block';
-    box.style.maxHeight = '220px';
-    box.style.overflowY = 'auto';
-
-    places.forEach(p => {
-      const item = document.createElement('div');
-      item.className = 'suggestion-item';
-      item.textContent = p.display_name;
-      item.addEventListener('click', () => {
-        const lat = parseFloat(p.lat);
-        const lon = parseFloat(p.lon);
-        const inp = document.getElementById('place-input');
-        if (inp) inp.value = p.display_name.split(',')[0];
-        box.innerHTML = '';
-        box.style.display = 'none';
-        document.getElementById('place-search-box')?.classList.add('hidden');
-        MapController.flyTo(lat, lon, 14);
-        MapController.setPin(lat, lon);
-      });
-      box.appendChild(item);
-    });
-  },
-
-  async handleSearch() {
-    if (!MapController.currentPin) {
-      const center = MapController.map.getCenter();
-      MapController.setPin(center.lat, center.lng);
-    }
-
     const radius = parseInt(document.getElementById('radius-slider').value, 10);
-    const btn = document.getElementById('btn-search');
-    const status = document.getElementById('status-msg');
+    const statusMsg = document.getElementById('status-msg');
 
-    btn.disabled = true;
-    btn.textContent = 'Buscando...';
-    status.textContent = 'Escaneando mapa, topónimos y nube compartida...';
+    statusMsg.textContent = `Filtrando hitos fotogénicos en ${radius} km...`;
 
     try {
       const publicHitos = await Search.findHitos(MapController.currentPin.lat, MapController.currentPin.lon, radius);
@@ -202,46 +147,36 @@ const UI = {
         ? await Community.getInRadiusAsync(MapController.currentPin.lat, MapController.currentPin.lon, radius)
         : [];
 
-      const rawCombined = [...commHitos, ...publicHitos];
-      this.allHitos = (typeof Filters !== 'undefined' && typeof Filters.filterHitos === 'function')
-        ? Filters.filterHitos(rawCombined)
-        : (typeof Filters !== 'undefined' && typeof Filters.apply === 'function')
-          ? Filters.apply(rawCombined)
-          : rawCombined;
-
-      MapController.plotHitos(this.allHitos);
-
-      const resBtn = document.getElementById('btn-results');
-      document.getElementById('results-count').textContent = this.allHitos.length;
-      const badge = document.getElementById('results-badge');
-      if (badge) badge.textContent = this.allHitos.length;
-      resBtn.classList.remove('hidden');
-
-      status.textContent = `✅ Encontrados ${this.allHitos.length} hitos (${commHitos.length} comunidad).`;
+      this.rawHitos = [...commHitos, ...publicHitos].sort((a, b) => a.distance - b.distance);
+      this.applyLiveFilters();
     } catch (err) {
-      status.textContent = `❌ Error: ${err.message}`;
-    } finally {
-      btn.disabled = false;
-      btn.textContent = '🔍 Buscar';
+      statusMsg.textContent = 'Error al buscar. Inténtalo de nuevo en unos segundos.';
+      console.error(err);
     }
   },
 
-  showScreen(screenId) {
-    document.querySelectorAll('.screen').forEach(s => {
-      s.classList.remove('active');
-      s.classList.add('hidden');
-    });
-    const target = document.getElementById(screenId);
-    if (target) {
-      target.classList.add('active');
-      target.classList.remove('hidden');
+  applyLiveFilters() {
+    const statusMsg = document.getElementById('status-msg');
+    const btnResults = document.getElementById('btn-results');
+
+    this.allHitos = (typeof Filters !== 'undefined')
+      ? Filters.filterList(this.rawHitos || [])
+      : (this.rawHitos || []);
+
+    MapController.plotHitos(this.allHitos);
+
+    document.getElementById('results-count').textContent = this.allHitos.length;
+    document.getElementById('results-badge').textContent = this.allHitos.length;
+    btnResults.classList.remove('hidden');
+
+    statusMsg.textContent = `¡Listo! ${this.allHitos.length} hitos cribados. Pulsa "Resultados".`;
+    if (document.getElementById('screen-results').classList.contains('active')) {
+      this.renderResultsList();
     }
-    if (screenId === 'screen-results') this.renderResultsList();
   },
 
-  renderResultsList() {
+   renderResultsList() {
     const container = document.getElementById('results-list');
-    if (!container) return;
     container.innerHTML = '';
 
     let filtered = [];
@@ -273,6 +208,7 @@ const UI = {
       container.appendChild(card);
     });
   },
+
   async openDetail(hito) {
     this.showScreen('screen-detail');
     const container = document.getElementById('detail-content');
@@ -284,9 +220,9 @@ const UI = {
     container.innerHTML = `
       <div id="photo-slot"></div>
       <h1 class="detail-title">${hito.name}</h1>
-      <span class="detail-tag">${hito.label} • A ${hito.distance || 0} km</span>
+      <span class="detail-tag">${hito.label} • A ${hito.distance} km</span>
 
-      <div class="detail-actions-row">
+            <div class="detail-actions-row">
         <button id="btn-focus-hito-map" class="action-btn-map">🗺️ Mapa</button>
         <a href="${navUrl}" target="_blank" class="action-btn-gps">🧭 GPS</a>
         <button id="btn-toggle-fav" class="action-btn-gps" style="background:#1e293b; border:1px solid var(--border); flex:0 0 54px; font-size:1.1rem;" title="Guardar en Favoritos">🤍</button>
@@ -316,6 +252,7 @@ const UI = {
       </div>
     `;
 
+    // Recalcular al cambiar la fecha en el calendario
     document.getElementById('astro-date-picker').addEventListener('change', (e) => {
       if (!e.target.value) return;
       selectedDate = new Date(e.target.value + 'T12:00:00');
@@ -329,12 +266,13 @@ const UI = {
       `;
     });
 
+    // Pintar los 4 rayos sobre el mapa
     document.getElementById('btn-show-astro-rays').addEventListener('click', () => {
       const dateLabel = document.getElementById('astro-date-picker').value || todayStr;
       MapController.showAstroRays(hito, astro, dateLabel);
     });
 
-    document.getElementById('btn-focus-hito-map').addEventListener('click', () => {
+       document.getElementById('btn-focus-hito-map').addEventListener('click', () => {
       MapController.focusHito(hito);
     });
 
@@ -347,7 +285,7 @@ const UI = {
       });
     }
 
-    if (hito.category === 'community' && hito.firebaseId) {
+        if (hito.category === 'community' && hito.firebaseId) {
       const commRow = document.createElement('div');
       commRow.style.cssText = 'display:flex; gap:8px; margin-top:8px;';
 
@@ -366,6 +304,7 @@ const UI = {
       container.appendChild(commRow);
     }
 
+    // Cargar fotos (comunidad + web)
     let photoList = [];
     if (Array.isArray(hito.customPhotos)) photoList.push(...hito.customPhotos);
     if (hito.customPhoto) photoList.push(hito.customPhoto);
@@ -426,6 +365,7 @@ const UI = {
         });
       });
 
+      // Acción botón borrar foto seleccionada
       const delPhotoBtn = document.getElementById('btn-confirm-del-photo');
       if (delPhotoBtn) {
         delPhotoBtn.addEventListener('click', async () => {
@@ -437,12 +377,14 @@ const UI = {
         });
       }
 
+      // Acción tarjeta "+ Añadir fotos" al final del carrusel
       const addInput = document.getElementById('detail-add-photos');
       if (addInput) {
         addInput.addEventListener('change', async (e) => {
           if (!e.target.files || e.target.files.length === 0) return;
           slot.querySelector('.photo-hint').textContent = '⏳ Subiendo fotos nuevas...';
           await Community.addPhotosToHito(hito, e.target.files);
+          // Reabrir ficha actualizada
           this.openDetail(hito);
         });
       }
@@ -452,16 +394,39 @@ const UI = {
   },
 
   openLightbox(src) {
-    const lb = document.getElementById('photo-lightbox');
-    const img = document.getElementById('lightbox-img');
-    if (img) img.src = src;
-    if (lb) lb.classList.remove('hidden');
+    let lb = document.getElementById('photo-lightbox');
+    if (!lb) {
+      lb = document.createElement('div');
+      lb.id = 'photo-lightbox';
+      lb.className = 'lightbox-overlay';
+
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'lightbox-close';
+      closeBtn.textContent = '✕ Cerrar Foto';
+      closeBtn.addEventListener('click', () => lb.classList.add('hidden'));
+
+      const bigImg = document.createElement('img');
+      bigImg.id = 'lb-img';
+
+      lb.appendChild(closeBtn);
+      lb.appendChild(bigImg);
+      lb.addEventListener('click', (e) => {
+        if (e.target === lb) lb.classList.add('hidden');
+      });
+      document.body.appendChild(lb);
+    }
+    document.getElementById('lb-img').src = src;
+    lb.classList.remove('hidden');
   },
 
-  closeLightbox() {
-    const lb = document.getElementById('photo-lightbox');
-    const img = document.getElementById('lightbox-img');
-    if (lb) lb.classList.add('hidden');
-    if (img) img.src = '';
+  showScreen(screenId) {
+    if (screenId === 'screen-results') this.renderResultsList();
+    document.querySelectorAll('.screen').forEach(s => {
+      s.classList.remove('active');
+      s.classList.add('hidden');
+    });
+    const target = document.getElementById(screenId);
+    target.classList.remove('hidden');
+    target.classList.add('active');
   }
 };
