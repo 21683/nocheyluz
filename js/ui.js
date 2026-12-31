@@ -88,18 +88,35 @@ const UI = {
       }
     });
 
-       const runPlaceLookup = async (q) => {
-      if (!q || q.trim().length < 2 || typeof Geocoder === 'undefined') return;
+    const runPlaceLookup = async (q, autoFlyFirst = false) => {
+      const box = document.getElementById('place-suggestions');
+      if (!q || q.trim().length < 2 || typeof Geocoder === 'undefined') {
+        if (box) box.style.display = 'none';
+        return;
+      }
+      if (box) {
+        box.style.display = 'block';
+        box.innerHTML = '<div class="suggestion-item">⏳ Buscando en IGN España...</div>';
+      }
       const fn = Geocoder.search || Geocoder.searchPlace;
       if (typeof fn === 'function') {
         const places = await fn.call(Geocoder, q);
         this.renderSuggestions(places);
+        if (autoFlyFirst && places && places.length > 0) {
+          const first = places[0];
+          const lat = parseFloat(first.lat);
+          const lon = parseFloat(first.lon);
+          box.style.display = 'none';
+          document.getElementById('place-search-box')?.classList.add('hidden');
+          MapController.flyTo(lat, lon, 14);
+          MapController.setPin(lat, lon);
+        }
       }
     };
 
     on('btn-go-place', 'click', () => {
       const q = document.getElementById('place-input')?.value || '';
-      runPlaceLookup(q);
+      runPlaceLookup(q, true);
     });
 
     on('place-input', 'input', (e) => {
@@ -107,10 +124,13 @@ const UI = {
       const q = e.target.value;
       const box = document.getElementById('place-suggestions');
       if (q.trim().length < 2) {
-        if (box) box.innerHTML = '';
+        if (box) {
+          box.innerHTML = '';
+          box.style.display = 'none';
+        }
         return;
       }
-      this.geoTimer = setTimeout(() => runPlaceLookup(q), 350);
+      this.geoTimer = setTimeout(() => runPlaceLookup(q, false), 350);
     });
 
     document.querySelectorAll('.filter-chip').forEach(chip => {
@@ -127,11 +147,21 @@ const UI = {
       if (e.target.id === 'photo-lightbox') this.closeLightbox();
     });
   },
+
   renderSuggestions(places) {
     const box = document.getElementById('place-suggestions');
     if (!box) return;
     box.innerHTML = '';
-    if (!places || places.length === 0) return;
+
+    if (!places || places.length === 0) {
+      box.style.display = 'block';
+      box.innerHTML = '<div class="suggestion-item">Sin resultados en IGN para ese nombre.</div>';
+      return;
+    }
+
+    box.style.display = 'block';
+    box.style.maxHeight = '220px';
+    box.style.overflowY = 'auto';
 
     places.forEach(p => {
       const item = document.createElement('div');
@@ -143,6 +173,7 @@ const UI = {
         const inp = document.getElementById('place-input');
         if (inp) inp.value = p.display_name.split(',')[0];
         box.innerHTML = '';
+        box.style.display = 'none';
         document.getElementById('place-search-box')?.classList.add('hidden');
         MapController.flyTo(lat, lon, 14);
         MapController.setPin(lat, lon);
