@@ -45,7 +45,7 @@ const CONFIG = {
         maxzoom: 19,
         attribution: '© OpenStreetMap'
       },
-          'light-tiles': {
+      'light-tiles': {
         type: 'raster',
         tiles: [P_URL + LIGHT_POLL],
         tileSize: 256,
@@ -60,47 +60,12 @@ const CONFIG = {
         maxzoom: 15
       }
     },
-
     layers: [
-      {
-        id: 'pnoa-layer',
-        type: 'raster',
-        source: 'pnoa-tiles',
-        minzoom: 0,
-        maxzoom: 24
-      },
-      {
-        id: 'ign-labels-layer',
-        type: 'raster',
-        source: 'ign-labels',
-        minzoom: 0,
-        maxzoom: 24
-      },
-      {
-        id: 'ign-topo-layer',
-        type: 'raster',
-        source: 'ign-topo',
-        minzoom: 0,
-        maxzoom: 24,
-        layout: { visibility: 'none' }
-      },
-      {
-        id: 'osm-tiles-layer',
-        type: 'raster',
-        source: 'osm-tiles',
-        minzoom: 0,
-        maxzoom: 24,
-        layout: { visibility: 'none' }
-      },
-      {
-        id: 'light-tiles-layer',
-        type: 'raster',
-        source: 'light-tiles',
-        minzoom: 0,
-        maxzoom: 24,
-        paint: { 'raster-opacity': 0.72 },
-        layout: { visibility: 'none' }
-      }
+      { id: 'pnoa-layer', type: 'raster', source: 'pnoa-tiles', minzoom: 0, maxzoom: 24 },
+      { id: 'ign-labels-layer', type: 'raster', source: 'ign-labels', minzoom: 0, maxzoom: 24 },
+      { id: 'ign-topo-layer', type: 'raster', source: 'ign-topo', minzoom: 0, maxzoom: 24, layout: { visibility: 'none' } },
+      { id: 'osm-tiles-layer', type: 'raster', source: 'osm-tiles', minzoom: 0, maxzoom: 24, layout: { visibility: 'none' } },
+      { id: 'light-tiles-layer', type: 'raster', source: 'light-tiles', minzoom: 0, maxzoom: 24, paint: { 'raster-opacity': 0.72 }, layout: { visibility: 'none' } }
     ]
   }
 };

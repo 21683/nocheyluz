@@ -88,11 +88,18 @@ const UI = {
       }
     });
 
-    on('btn-go-place', 'click', async () => {
+       const runPlaceLookup = async (q) => {
+      if (!q || q.trim().length < 2 || typeof Geocoder === 'undefined') return;
+      const fn = Geocoder.search || Geocoder.searchPlace;
+      if (typeof fn === 'function') {
+        const places = await fn.call(Geocoder, q);
+        this.renderSuggestions(places);
+      }
+    };
+
+    on('btn-go-place', 'click', () => {
       const q = document.getElementById('place-input')?.value || '';
-      if (q.trim().length < 2) return;
-      const places = await Geocoder.searchPlace(q);
-      this.renderSuggestions(places);
+      runPlaceLookup(q);
     });
 
     on('place-input', 'input', (e) => {
@@ -103,10 +110,7 @@ const UI = {
         if (box) box.innerHTML = '';
         return;
       }
-      this.geoTimer = setTimeout(async () => {
-        const places = await Geocoder.searchPlace(q);
-        this.renderSuggestions(places);
-      }, 350);
+      this.geoTimer = setTimeout(() => runPlaceLookup(q), 350);
     });
 
     document.querySelectorAll('.filter-chip').forEach(chip => {
