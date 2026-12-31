@@ -38,20 +38,22 @@ jobs:
           npm install
           npx cap add android
 
-      - name: Generar iconos personalizados de Android si existe icon.png
+      - name: Generar iconos personalizados de Android
         run: |
           if [ -f icon.png ]; then
             RES="android/app/src/main/res"
-            convert icon.png -resize 48x48 $RES/mipmap-mdpi/ic_launcher.png
-            convert icon.png -resize 48x48 $RES/mipmap-mdpi/ic_launcher_round.png
-            convert icon.png -resize 72x72 $RES/mipmap-hdpi/ic_launcher.png
-            convert icon.png -resize 72x72 $RES/mipmap-hdpi/ic_launcher_round.png
-            convert icon.png -resize 96x96 $RES/mipmap-xhdpi/ic_launcher.png
-            convert icon.png -resize 96x96 $RES/mipmap-xhdpi/ic_launcher_round.png
-            convert icon.png -resize 144x144 $RES/mipmap-xxhdpi/ic_launcher.png
-            convert icon.png -resize 144x144 $RES/mipmap-xxhdpi/ic_launcher_round.png
-            convert icon.png -resize 192x192 $RES/mipmap-xxxhdpi/ic_launcher.png
-            convert icon.png -resize 192x192 $RES/mipmap-xxxhdpi/ic_launcher_round.png
+            for DIR in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              SIZE=192
+              [ "$DIR" = "mipmap-mdpi" ] && SIZE=48
+              [ "$DIR" = "mipmap-hdpi" ] && SIZE=72
+              [ "$DIR" = "mipmap-xhdpi" ] && SIZE=96
+              [ "$DIR" = "mipmap-xxhdpi" ] && SIZE=144
+              convert icon.png -resize ${SIZE}x${SIZE} $RES/$DIR/ic_launcher.png
+              convert icon.png -resize ${SIZE}x${SIZE} $RES/$DIR/ic_launcher_round.png
+              if [ -f "$RES/$DIR/ic_launcher_foreground.png" ]; then
+                convert icon.png -resize ${SIZE}x${SIZE} $RES/$DIR/ic_launcher_foreground.png
+              fi
+            done
           fi
 
       - name: Dar permisos de GPS y Camara en AndroidManifest
