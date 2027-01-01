@@ -1,5 +1,10 @@
 const DB_HOST = 'nocheyluz-default-rtdb.europe-west1.firebasedatabase' + '.a' + 'pp';
-const DB_URL = 'https:/' + '/' + DB_HOST + '/hitos.json';
+const DB_BASE = 'https:/' + '/' + DB_HOST;
+
+function getDbUrl(path = '/hitos.json') {
+  const token = (typeof Auth !== 'undefined' && Auth.user && Auth.user.idToken) ? Auth.user.idToken : '';
+  return token ? `${DB_BASE}${path}?auth=${token}` : `${DB_BASE}${path}`;
+}
 
 const Community = {
   STORAGE_KEY: 'nocheyluz_community_cache',
@@ -46,7 +51,6 @@ const Community = {
       );
     });
 
-    // Procesar y comprimir múltiples fotos (hasta 5)
     photoInput.addEventListener('change', async (e) => {
       const files = Array.from(e.target.files).slice(0, 5);
       if (files.length === 0) return;
@@ -131,9 +135,9 @@ const Community = {
 
   async syncFromCloud() {
     try {
-      const res = await fetch(DB_URL);
+      const res = await fetch(getDbUrl('/hitos.json'));
       const data = await res.json();
-      if (data && typeof data === 'object') {
+      if (data && typeof data === 'object' && !data.error) {
         this.cloudHitos = Object.keys(data).map(key => ({
           ...data[key],
           firebaseId: key
@@ -154,7 +158,6 @@ const Community = {
       this.cloudHitos = [];
     }
   },
-
   async saveHito() {
     const name = document.getElementById('add-name').value.trim();
     const lat = parseFloat(document.getElementById('add-lat').value);
@@ -176,14 +179,12 @@ const Community = {
 
     try {
       if (this.editingHito && this.editingHito.firebaseId) {
-        // Actualizar hito existente conservando fotos previas + nuevas si se añadieron
         const prevPhotos = [];
         if (Array.isArray(this.editingHito.customPhotos)) prevPhotos.push(...this.editingHito.customPhotos);
         if (this.editingHito.customPhoto) prevPhotos.push(this.editingHito.customPhoto);
         const mergedPhotos = [...prevPhotos, ...this.tempPhotosBase64];
 
-        const patchUrl = 'https:/' + '/' + DB_HOST + `/hitos/${this.editingHito.firebaseId}.json`;
-        const res = await fetch(patchUrl, {
+        const res = await fetch(getDbUrl(`/hitos/${this.editingHito.firebaseId}.json`), {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -219,7 +220,7 @@ const Community = {
           createdAt: new Date().toISOString()
         };
 
-        const res = await fetch(DB_URL, {
+        const res = await fetch(getDbUrl('/hitos.json'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(newHito)
@@ -258,7 +259,7 @@ const Community = {
       .filter(h => h.distance <= radiusKm);
   },
 
-    async addPhotosToHito(hito, fileList) {
+  async addPhotosToHito(hito, fileList) {
     const files = Array.from(fileList).slice(0, 5);
     if (files.length === 0) return null;
 
@@ -269,16 +270,13 @@ const Community = {
     }
     if (newCompressed.length === 0) return null;
 
-    // Unificar fotos previas si las tenía
     const existing = [];
     if (Array.isArray(hito.customPhotos)) existing.push(...hito.customPhotos);
     if (hito.customPhoto) existing.push(hito.customPhoto);
     const updatedPhotos = [...existing, ...newCompressed];
 
     if (hito.category === 'community' && hito.firebaseId) {
-      // Actualizar hito existente en Firebase
-      const patchUrl = 'https:/' + '/' + DB_HOST + `/hitos/${hito.firebaseId}.json`;
-      await fetch(patchUrl, {
+      await fetch(getDbUrl(`/hitos/${hito.firebaseId}.json`), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ customPhotos: updatedPhotos, customPhoto: null })
@@ -288,7 +286,6 @@ const Community = {
       delete hito.customPhoto;
       return updatedPhotos;
     } else {
-      // Si era un hito público del mapa, guardarlo en la nube con sus nuevas fotos
       const newEntry = {
         id: 'comm-' + Date.now(),
         name: hito.name.startsWith('⭐') ? hito.name : `⭐ ${hito.name}`,
@@ -303,7 +300,7 @@ const Community = {
         customPhotos: updatedPhotos,
         createdAt: new Date().toISOString()
       };
-      await fetch(DB_URL, {
+      await fetch(getDbUrl('/hitos.json'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newEntry)
@@ -320,8 +317,7 @@ const Community = {
       if (hito.customPhoto) existing.push(hito.customPhoto);
 
       const updated = existing.filter(src => src !== photoSrc);
-      const patchUrl = 'https:/' + '/' + DB_HOST + `/hitos/${hito.firebaseId}.json`;
-      await fetch(patchUrl, {
+      await fetch(getDbUrl(`/hitos/${hito.firebaseId}.json`), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ customPhotos: updated, customPhoto: null })
@@ -339,8 +335,7 @@ const Community = {
     if (!confirm('¿Seguro que quieres borrar este hito completo de la nube?')) return;
 
     try {
-      const delUrl = 'https:/' + '/' + DB_HOST + `/hitos/${firebaseId}.json`;
-      const res = await fetch(delUrl, { method: 'DELETE' });
+      const res = await fetch(getDbUrl(`/hitos/${firebaseId}.json`), { method: 'DELETE' });
       if (!res.ok) throw new Error('Error al borrar');
 
       await this.syncFromCloud();
