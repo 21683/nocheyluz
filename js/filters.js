@@ -1,11 +1,16 @@
 const Filters = {
-  STORAGE_KEY: 'nocheyluz_criteria_v4',
+  STORAGE_KEY: 'nocheyluz_criteria_v6',
 
   defaultCriteria: [
-    'Acueducto', 'Alcázar', 'Bodega', 'Castillo', 'Comunidad',
-    'Convento', 'Cortijo', 'Ermita', 'Estación', 'Fábrica',
-    'Fortaleza', 'Hacienda', 'Iglesia', 'Molino', 'Monasterio',
-    'Monumento', 'Puente', 'Ruinas', 'Santuario', 'Torre'
+    'Acueducto', 'Alcázar', 'Alameda', 'Arroyo', 'Autovía', 'Avenida',
+    'Barriada', 'Bezana', 'Bodega', 'Calle', 'Camino', 'Cañada',
+    'Carretera', 'Castillo', 'Cerro', 'Colada', 'Comunidad', 'Convento',
+    'Cortijo', 'Ermita', 'Estación', 'Estación de servicio', 'Fábrica',
+    'Ferrocarril', 'FFCC', 'Fortaleza', 'Gasolinera', 'Hacienda',
+    'Haza', 'Hotel', 'Iglesia', 'Molino', 'Monasterio', 'Monumento',
+    'Parcela', 'Plaza', 'Polígono', 'Puente', 'Restaurante', 'Ruinas',
+    'Salón', 'Santuario', 'Sendero', 'Sierra', 'Telégrafo', 'Torre',
+    'Torrecilla', 'Torrelaguna', 'Urbanización', 'Vehículo', 'Vereda'
   ],
 
   state: [],
@@ -20,7 +25,6 @@ const Filters = {
     try {
       const saved = JSON.parse(localStorage.getItem(this.STORAGE_KEY));
       if (Array.isArray(saved) && saved.length > 0) {
-        // Asegurar orden alfabético en español y desmarcar al iniciar si se desea
         this.state = saved.sort((a, b) => a.term.localeCompare(b.term, 'es'));
         return;
       }
@@ -61,7 +65,7 @@ const Filters = {
         const clean = word.trim();
         if (!this.state.some(item => item.term.toLowerCase() === clean.toLowerCase())) {
           this.state.push({ term: clean, checked: true });
-          this.state.sort((a, b) => a.term.localeCompare(b.term, 'es'));
+          this.state.sort((a, b) => a.term.localeCompare(b, 'es'));
           this.saveState();
           this.render();
         }

@@ -18,47 +18,28 @@ const Media = {
   },
 
   async fetchPhotos(name, lat, lon) {
-    const photos = [];
     const blacklist = this.getBlacklist();
     const p = 'https:/' + '/';
 
     try {
-      // 1. Buscar imagen principal del artículo exacto en Wikipedia (radio 350m)
+      // Buscar únicamente 1 foto geolocalizada exacta (< 250m) en Wikipedia
       const wikiApi = p + 'es.wiki' + 'pedia.org/w/api.php';
-      const geoUrl = `${wikiApi}?action=query&generator=geosearch&ggscoord=${lat}|${lon}&ggsradius=350&ggslimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=1000&format=json&origin=*`;
+      const geoUrl = `${wikiApi}?action=query&generator=geosearch&ggscoord=${lat}|${lon}&ggsradius=250&ggslimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=1000&format=json&origin=*`;
       const res = await fetch(geoUrl);
       const data = await res.json();
 
       if (data.query && data.query.pages) {
-        Object.values(data.query.pages).forEach(pg => {
-          const src = pg.thumbnail && pg.thumbnail.source;
-          if (src && !blacklist.includes(src) && !photos.includes(src)) {
-            photos.push(src);
-          }
-        });
-      }
-
-      // 2. Si no hubo por GPS, buscar 1 foto principal por nombre exacto en Wikipedia
-      if (photos.length === 0 && name && !name.includes('Sin nombre') && !name.includes('abandonada')) {
-        const cleanName = name.replace('⭐ ', '').trim();
-        const searchUrl = `${wikiApi}?action=query&generator=search&gsrsearch=${encodeURIComponent(cleanName)}&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=1000&format=json&origin=*`;
-        const res2 = await fetch(searchUrl);
-        const data2 = await res2.json();
-
-        if (data2.query && data2.query.pages) {
-          Object.values(data2.query.pages).forEach(pg => {
-            const src = pg.thumbnail && pg.thumbnail.source;
-            if (src && !blacklist.includes(src) && !photos.includes(src)) {
-              photos.push(src);
-            }
-          });
+        const pg = Object.values(data.query.pages)[0];
+        const src = pg && pg.thumbnail && pg.thumbnail.source;
+        if (src && !blacklist.includes(src) && !src.endsWith('.svg')) {
+          return [src];
         }
       }
     } catch (e) {
-      console.warn('Error buscando fotos:', e);
+      console.warn('Error buscando foto:', e);
     }
 
-    return photos.slice(0, 1);
+    return [];
   },
 
   getNavigationUrl(lat, lon) {
