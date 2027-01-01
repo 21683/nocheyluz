@@ -2,9 +2,9 @@ const Search = {
   async findHitos(lat, lon, radiusKm) {
     const radiusMeters = radiusKm * 1000;
 
-    // 1. Consulta Profunda OpenStreetMap: ruinas, edificios/fincas con nombre, pecios, hornos y chimeneas
+    // 1. Consulta Profunda OpenStreetMap: ruinas, edificios/fincas con nombre, pecios, hornos, chimeneas y edificios aislados
     const query = `
-      [out:json][timeout:30];
+      [out:json][timeout:45];
       (
         nwr["abandoned"="yes"]["highway"!~"."]["railway"!~"rail|switch|level_crossing"]["landuse"!~"."]["natural"!~"."]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
         nwr["disused"="yes"]["highway"!~"."]["railway"!~"rail|switch|level_crossing"]["landuse"!~"."]["natural"!~"."]["building"!~"house|residential|apartments|garage"](around:${radiusMeters},${lat},${lon});
@@ -14,14 +14,15 @@ const Search = {
         nwr["abandoned:building"]["abandoned:building"!~"house|residential"](around:${radiusMeters},${lat},${lon});
         nwr["disused:amenity"](around:${radiusMeters},${lat},${lon});
         nwr["building"~"ruins|monastery|chapel|castle|farm|barn|industrial|warehouse"]["name"](around:${radiusMeters},${lat},${lon});
-        nwr["building"]["name"~"Hacienda|Cortijo|Monasterio|Convento|Frailes|Monjes|Guirris|Güirris|Ermita|Castillo|Alcázar|Torre|Atalaya|Molino|Fábrica|Bodega|Venta|Caserío|Silo|Ruina|Alhonoz",i](around:${radiusMeters},${lat},${lon});
+        nwr["building"]["name"~"Hacienda|Cortijo|Monasterio|Convento|Frailes|Monjes|Guirris|Güirris|Ermita|Castillo|Alcázar|Torre|Atalaya|Molino|Fábrica|Bodega|Venta|Caserío|Silo|Ruina|Alhonoz|Palma",i](around:${radiusMeters},${lat},${lon});
+        way["building"~"ruins|barn|farm|warehouse|industrial|yes"][!"name"]["building"!~"house|residential|apartments|garage|greenhouse|shed|roof"](around:${Math.min(radiusMeters, 15000)},${lat},${lon});
         nwr["landuse"="farmyard"]["name"](around:${radiusMeters},${lat},${lon});
         nwr["landuse"="religious"](around:${radiusMeters},${lat},${lon});
         nwr["historic"~"ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge|wreck|aircraft|locomotive"](around:${radiusMeters},${lat},${lon});
         nwr["historic"~"building|yes"]["name"](around:${radiusMeters},${lat},${lon});
         nwr["historic"="tower"]["tower:type"!~"lighting|communication|power"](around:${radiusMeters},${lat},${lon});
         nwr["amenity"~"place_of_worship|monastery"](around:${radiusMeters},${lat},${lon});
-        nwr["man_made"~"windmill|watermill|lighthouse|chimney|wreck|mineshaft|kiln|lime_kiln|water_tower|works"](around:${radiusMeters},${lat},${lon});
+        nwr["man_made"~"windmill|watermill|lighthouse|chimney|wreck|mineshaft|kiln|lime_kiln|water_tower|works|survey_point"](around:${radiusMeters},${lat},${lon});
         nwr["landuse"~"quarry|scrapyard"]["name"](around:${radiusMeters},${lat},${lon});
         nwr["name"~"Castillo|Alcázar|Monasterio|Hacienda|Cortijo|Ermita|Convento|Ruina|Molino|Bodega|Fábrica|Acueducto|Santuario|Alhonoz|Frailes|Monjes|Guirris|Güirris",i]["highway"!~"."]["railway"!~"."]["natural"!~"."]["waterway"!~"."]["boundary"!~"."]["place"!~"."]["amenity"!="fuel"](around:${radiusMeters},${lat},${lon});
       );
@@ -36,44 +37,42 @@ const Search = {
       return r.json();
     }).catch(() => ({ elements: [] }));
 
-    // 2. Nomenclátor Geográfico Básico de España (WFS Oficial IGN - Topónimos rurales MTN25)
-    const ngbePromise = this.fetchIgnNgbeWfs(lat, lon, Math.min(radiusKm, 35));
+    // 2. IGN España sin límite de pueblos ni fronteras dentro de todo el radio elegido
+    const ignPromise = this.fetchIgnNgbeWfs(lat, lon, radiusKm);
 
-    // 3. Wikipedia Geosearch (hasta 10 km)
-    const wikiPromise = this.fetchWikiGeo(lat, lon, Math.min(radiusMeters, 10000));
+    // 3. Wikipedia Geosearch dentro de todo el radio elegido
+    const wikiPromise = this.fetchWikiGeo(lat, lon, radiusMeters);
 
-    // 4. Wikidata Patrimonio y Arquitectura (hasta 30 km)
-    const wdPromise = this.fetchWikidataPatrimonio(lat, lon, Math.min(radiusKm, 30));
+    // 4. Wikidata Patrimonio y Arquitectura dentro de todo el radio elegido
+    const wdPromise = this.fetchWikidataPatrimonio(lat, lon, radiusKm);
 
-    const [osmData, ngbeFeatures, wikiPlaces, wdPlaces] = await Promise.all([osmPromise, ngbePromise, wikiPromise, wdPromise]);
+    const [osmData, ngbeFeatures, wikiPlaces, wdPlaces] = await Promise.all([osmPromise, ignPromise, wikiPromise, wdPromise]);
 
     return this.processResults(osmData.elements || [], ngbeFeatures, wikiPlaces, wdPlaces, lat, lon);
   },
-  // Consulta Oficial JSONP del IGN España (CartoCiudad - cero bloqueos CORS en navegador y móvil)
+  // Consulta Oficial JSONP del IGN España sin fronteras municipales ni límites de km
   async fetchIgnNgbeWfs(lat, lon, radiusKm) {
     const found = [];
     try {
       const p = 'https:/' + '/';
-      // 1. Averiguar municipio/provincia del pin con reverseGeocode JSONP
-      const muni = await new Promise((resolve) => {
-        const cb = 'ignRev_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
-        const s = document.createElement('script');
-        const t = setTimeout(() => { delete window[cb]; s.remove(); resolve(''); }, 4000);
-        window[cb] = (d) => { clearTimeout(t); delete window[cb]; s.remove(); resolve((d && (d.muni || d.province)) || ''); };
-        s.src = `${p}www.cartociudad` + `.es/geocoder/api/geocoder/reverseGeocodeJsonp?lon=${lon}&lat=${lat}&callback=${cb}`;
-        s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve(''); };
-        document.head.appendChild(s);
-      });
+      const keywords = [
+        'Cortijo', 'Hacienda', 'Ruinas', 'Ermita', 'Castillo',
+        'Monasterio', 'Convento', 'Molino', 'Torre', 'Venta',
+        'Caserío', 'Iglesia', 'Fábrica', 'Bodega', 'Santuario'
+      ];
 
-      const keywords = ['Cortijo', 'Hacienda', 'Ruinas', 'Ermita', 'Castillo', 'Monasterio', 'Molino', 'Torre'];
       const queries = keywords.map(kw => {
-        const q = muni ? `${kw} ${muni}` : kw;
         return new Promise((resolve) => {
-          const cb = 'ignQ_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+          const cb = 'ignQ_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
           const s = document.createElement('script');
-          const t = setTimeout(() => { delete window[cb]; s.remove(); resolve([]); }, 5000);
-          window[cb] = (data) => { clearTimeout(t); delete window[cb]; s.remove(); resolve(Array.isArray(data) ? data : []); };
-          s.src = `${p}www.cartociudad` + `.es/geocoder/api/geocoder/candidatesJsonp?q=${encodeURIComponent(q)}&lat=${lat}&lon=${lon}&limit=15&callback=${cb}`;
+          const t = setTimeout(() => { delete window[cb]; s.remove(); resolve([]); }, 7000);
+          window[cb] = (data) => {
+            clearTimeout(t);
+            delete window[cb];
+            s.remove();
+            resolve(Array.isArray(data) ? data : []);
+          };
+          s.src = `${p}www.cartociudad` + `.es/geocoder/api/geocoder/candidatesJsonp?q=${encodeURIComponent(kw)}&lat=${lat}&lon=${lon}&limit=100&callback=${cb}`;
           s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve([]); };
           document.head.appendChild(s);
         });
@@ -103,7 +102,7 @@ const Search = {
     try {
       const p = 'https:/' + '/';
       const wikiApi = p + 'es.wiki' + 'pedia.org/w/api.php';
-      const url = `${wikiApi}?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=${radiusMeters}&gslimit=50&format=json&origin=*`;
+      const url = `${wikiApi}?action=query&list=geosearch&gscoord=${lat}|${lon}&gsradius=${Math.min(radiusMeters, 10000)}&gslimit=100&format=json&origin=*`;
       const res = await fetch(url);
       const data = await res.json();
       return (data.query && data.query.geosearch) ? data.query.geosearch : [];
@@ -128,12 +127,12 @@ const Search = {
             wd:Q12280 wd:Q47461344 wd:Q15661340 wd:Q811979
           }
           SERVICE wikibase:label { bd:serviceParam wikibase:language "es,en". }
-        } LIMIT 60
+        } LIMIT 200
       `;
       const p = 'https:/' + '/';
       const url = `${p}query.wikidata` + `.org/sparql?format=json&query=${encodeURIComponent(sparql)}`;
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 6500);
+      const timer = setTimeout(() => controller.abort(), 8000);
       const res = await fetch(url, {
         headers: { 'Accept': 'application/sparql-results+json' },
         signal: controller.signal
@@ -152,16 +151,8 @@ const Search = {
     if (geom.type === 'Point') return { lon: geom.coordinates[0], lat: geom.coordinates[1] };
     return null;
   },
-
   processResults(osmElements, ngbeFeatures, wikiPlaces, wdPlaces, originLat, originLon) {
     const candidates = [];
-    const targetKeywords = [
-      'hacienda', 'cortijo', 'monasterio', 'convento', 'frailes', 'monjes',
-      'guirris', 'güirris', 'ermita', 'iglesia', 'castillo', 'alcázar',
-      'fortaleza', 'torre', 'atalaya', 'molino', 'fábrica', 'bodega',
-      'ruina', 'caserío', 'venta', 'santuario', 'acueducto', 'puente',
-      'estación', 'mina', 'cantera', 'silo', 'alhonoz', 'palma'
-    ];
 
     osmElements.forEach(el => {
       const hLat = el.lat || (el.center && el.center.lat);
@@ -194,7 +185,7 @@ const Search = {
       candidates.push({
         id: el.id, name, lat: hLat, lon: hLon, distance,
         category: category.type, subType: category.subType, label: category.label,
-        locality: tags['addr:city'] || tags['addr:town'] || tags['addr:village'] || 'Entorno rural / municipio cercano',
+        locality: tags['addr:city'] || tags['addr:town'] || tags['addr:village'] || 'Entorno rural / campo abierto',
         elevation: tags.ele ? `${tags.ele} m` : 'Ver relieve en mapa',
         access: this.formatAccess(tags), description: rawDesc
       });
@@ -204,12 +195,6 @@ const Search = {
       const props = feat.properties || {};
       const title = props.identificador_geografico || props.nombre || props.name || '';
       if (!title || title.length < 3) return;
-
-      const lowTitle = title.toLowerCase();
-      const tipo = (props.tipo_entidad || props.clase || '').toLowerCase();
-      const isArchitectural = targetKeywords.some(kw => lowTitle.includes(kw)) ||
-        tipo.includes('edific') || tipo.includes('monument') || tipo.includes('ruina') || tipo.includes('poblamiento');
-      if (!isArchitectural) return;
 
       const coords = this.extractGeoCoords(feat.geometry);
       if (!coords) return;
@@ -224,9 +209,9 @@ const Search = {
         category: cat.type, subType: cat.subType,
         label: `🇪🇸 IGN Topográfico • ${cat.label.replace(/^[^\s]+\s/, '')}`,
         locality: muni,
-        elevation: props.altitud ? `${props.altitud} m` : 'Ver relieve en mapa',
+        elevation: 'Ver relieve en mapa',
         access: '🛣️ Comprobar carril en Topográfico IGN / PNOA',
-        description: `Topónimo oficial del Mapa Topográfico Nacional (NGBE - IGN España) en ${muni}.`
+        description: `Topónimo oficial del IGN España (${muni}).`
       });
     });
     wikiPlaces.forEach(wp => {
@@ -289,12 +274,13 @@ const Search = {
       tags['building:condition'] === 'ruined' || tags['abandoned:building'] || tags['ruins:building'] ||
       tags.building === 'ruins' || tags['disused:amenity'] || tags.historic === 'ruins' || lowName.includes('ruina') ||
       lowName.includes('abandonad') || lowName.includes('hacienda') || lowName.includes('cortijo') ||
-      lowName.includes('fábrica') || lowName.includes('molino') || lowName.includes('guirris') || lowName.includes('güirris')
+      lowName.includes('fábrica') || lowName.includes('molino') || lowName.includes('guirris') || lowName.includes('güirris') ||
+      lowName.includes('aislado')
     ) return { type: 'abandoned', subType: 'ruins', label: '🏚️ Ruina / Hacienda / Cortijo' };
     if (tags.historic === 'castle' || tags.historic === 'fort' || tags.building === 'castle' || lowName.includes('castillo') || lowName.includes('alcázar')) {
       return { type: 'historic', subType: 'castle', label: '🏰 Castillo / Alcázar / Fortaleza' };
     }
-    if (tags.historic === 'tower') return { type: 'historic', subType: 'tower', label: '🗼 Torre / Atalaya' };
+    if (tags.historic === 'tower' || tags.man_made === 'survey_point') return { type: 'historic', subType: 'tower', label: '🗼 Torre / Atalaya / Vértice' };
     if (
       tags.amenity === 'place_of_worship' || tags.historic === 'church' || tags.historic === 'chapel' ||
       tags.historic === 'monastery' || tags.building === 'monastery' || tags.building === 'chapel' ||
@@ -313,6 +299,8 @@ const Search = {
     if (tags.historic === 'wreck' || tags.man_made === 'wreck') return 'Vehículo / Restos abandonados';
     if (tags.man_made === 'kiln' || tags.man_made === 'lime_kiln') return 'Horno / Calera antigua';
     if (tags.man_made === 'water_tower') return 'Torre / Depósito de agua';
+    if (tags.man_made === 'survey_point') return 'Vértice Geodésico (Punto alto)';
+    if (tags.building) return 'Edificio rural aislado (Sin nombre)';
     return null;
   },
 
