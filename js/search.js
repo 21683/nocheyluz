@@ -44,32 +44,49 @@ const Search = {
 
     return this.processResults(osmData.elements || [], ignPlaces, wikiPlaces, lat, lon);
   },
-   // Consulta Oficial Directa al IGN España (CartoCiudad JSONP suave sin saturar el servidor)
+    // Barrido Oficial IGN España por todos los núcleos dentro del círculo (sin fronteras provinciales ni límite de palabras)
   async fetchIgnDirect(lat, lon, radiusKm) {
     const found = [];
     try {
       const p = 'https:/' + '/';
 
-      // 1. Obtener el municipio exacto del pin con 1 sola llamada JSONP al IGN
-      const muni = await new Promise((resolve) => {
-        const cb = 'ignRev_' + Math.floor(Math.random() * 1000000);
-        const s = document.createElement('script');
-        const t = setTimeout(() => { delete window[cb]; s.remove(); resolve(''); }, 4500);
-        window[cb] = (d) => {
-          clearTimeout(t);
-          delete window[cb];
-          s.remove();
-          resolve((d && (d.muni || d.province)) || '');
-        };
-        s.src = `${p}www.cartociudad` + `.es/geocoder/api/geocoder/reverseGeocodeJsonp?lon=${lon}&lat=${lat}&callback=${cb}`;
-        s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve(''); };
-        document.body.appendChild(s);
-      });
+      // 1. Obtener todos los núcleos de población dentro de tu círculo exacto (aunque crucen varias provincias)
+      const scanMeters = Math.min(radiusKm, 80) * 1000;
+      const townQuery = `[out:json][timeout:12];node["place"~"city|town|village|hamlet"](around:${scanMeters},${lat},${lon});out body;`;
+      let towns = [];
+      try {
+        const res = await fetch(CONFIG.overpassUrl, {
+          method: 'POST',
+          body: 'data=' + encodeURIComponent(townQuery)
+        });
+        const data = await res.json();
+        towns = (data.elements || [])
+          .map(e => ({
+            name: e.tags && e.tags.name,
+            d: this.calcDistanceKm(lat, lon, e.lat, e.lon)
+          }))
+          .filter(t => t.name)
+          .sort((a, b) => a.d - b.d)
+          .map(t => t.name)
+          .slice(0, 14);
+      } catch (e) {}
 
-      // 2. Lanzar solo 5 consultas limpias (sin ráfagas de 60) para que el IGN no bloquee
-      const keywords = ['Cortijo', 'Hacienda', 'Ruinas', 'Ermita', 'Castillo'];
-      for (const kw of keywords) {
-        const q = muni ? `${kw} ${muni}` : kw;
+      // Fallback al municipio del pin si Overpass tardase
+      if (towns.length === 0) {
+        const revMuni = await new Promise((resolve) => {
+          const cb = 'ignRev_' + Math.floor(Math.random() * 1000000);
+          const s = document.createElement('script');
+          const t = setTimeout(() => { delete window[cb]; s.remove(); resolve(''); }, 4000);
+          window[cb] = (d) => { clearTimeout(t); delete window[cb]; s.remove(); resolve((d && d.muni) || ''); };
+          s.src = `${p}www.cartociudad` + `.es/geocoder/api/geocoder/reverseGeocodeJsonp?lon=${lon}&lat=${lat}&callback=${cb}`;
+          s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve(''); };
+          document.body.appendChild(s);
+        });
+        if (revMuni) towns.push(revMuni);
+      }
+
+      // 2. Consultar al IGN por cada núcleo del círculo SIN restringir por palabras clave (limit=100)
+      for (const town of towns) {
         const batch = await new Promise((resolve) => {
           const cb = 'ignDir_' + Math.floor(Math.random() * 1000000);
           const s = document.createElement('script');
@@ -80,13 +97,15 @@ const Search = {
             s.remove();
             resolve(Array.isArray(data) ? data : []);
           };
-          s.src = `${p}www.cartociudad` + `.es/geocoder/api/geocoder/candidatesJsonp?q=${encodeURIComponent(q)}&limit=30&callback=${cb}`;
+          s.src = `${p}www.cartociudad` + `.es/geocoder/api/geocoder/candidatesJsonp?q=${encodeURIComponent(town)}&limit=100&callback=${cb}`;
           s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve([]); };
           document.body.appendChild(s);
         });
 
         batch.forEach(item => {
           if (!item || !item.lat || !item.lng) return;
+          // Descartar portales urbanos (solo diseminados, parajes, fincas, cortijos, ruinas, monumentos)
+          if (item.portalNumber) return;
           const iLat = parseFloat(item.lat);
           const iLon = parseFloat(item.lng);
           const dist = this.calcDistanceKm(lat, lon, iLat, iLon);
@@ -100,6 +119,9 @@ const Search = {
             });
           }
         });
+
+        // Micropausa suave para que el servidor del IGN no corte ninguna consulta
+        await new Promise(r => setTimeout(r, 150));
       }
     } catch (e) {
       console.warn('IGN JSONP:', e);
