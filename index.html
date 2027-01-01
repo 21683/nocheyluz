@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="css/map.css">
   <link rel="stylesheet" href="css/panels.css">
   <link rel="stylesheet" href="css/splash.css">
+  <link rel="stylesheet" href="css/auth.css">
 </head>
 <body>
 
@@ -59,6 +60,37 @@
       </div>
     </div>
     <div class="splash-author">@joseramonreyesjurado</div>
+  </div>
+
+  <!-- PANTALLA DE ACCESO Y VERIFICACIÓN POR CORREO -->
+  <div id="auth-screen" class="auth-overlay hidden">
+    <div class="auth-card">
+      <div class="auth-title">NOCHE Y LUZ</div>
+      <div class="auth-sub">Comunidad de Fotografía Nocturna</div>
+
+      <div id="auth-form-box">
+        <div class="auth-tabs">
+          <button type="button" id="tab-auth-login" class="auth-tab active">Iniciar Sesión</button>
+          <button type="button" id="tab-auth-register" class="auth-tab">Crear Cuenta</button>
+        </div>
+
+        <form id="auth-form">
+          <input type="email" id="auth-email" class="auth-input" placeholder="Tu correo electrónico" required>
+          <input type="password" id="auth-pass" class="auth-input" placeholder="Contraseña (mín. 6 caracteres)" required>
+          <button type="submit" id="btn-auth-submit" class="btn-primary" style="width:100%;">Entrar en NocheYLuz</button>
+        </form>
+        <div id="auth-msg" class="auth-msg"></div>
+      </div>
+
+      <div id="auth-verify-box" class="auth-verify-box hidden">
+        <p>📩 Hemos enviado un enlace de verificación a:<br><strong id="verify-email-label" style="color:var(--accent);"></strong></p>
+        <p style="font-size:0.82rem; color:var(--text-muted);">Abre tu correo (revisa Spam si no lo ves), pulsa el enlace de verificación y luego toca el botón de abajo:</p>
+        <button type="button" id="btn-check-verified" class="btn-primary" style="width:100%; margin-bottom:10px;">✅ Ya he verificado mi correo</button>
+        <button type="button" id="btn-resend-verify" class="btn-secondary" style="width:100%; margin-bottom:8px;">🔄 Reenviar correo</button>
+        <button type="button" id="btn-auth-logout-verify" style="background:none; border:none; color:var(--text-muted); font-size:0.8rem; cursor:pointer; text-decoration:underline;">Usar otro correo</button>
+        <div id="verify-msg" class="auth-msg"></div>
+      </div>
+    </div>
   </div>
 
   <!-- PANTALLA 1: MAPA 3D PRINCIPAL -->
@@ -267,6 +299,8 @@
         SOS.init();
         Community.init();
         Filters.init();
+        await loadScript('js/auth.js');
+        Auth.init();
       } catch (e) {
         document.getElementById('status-msg').textContent = 'Error cargando motor: ' + e.message;
       }
