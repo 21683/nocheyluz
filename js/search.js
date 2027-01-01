@@ -44,44 +44,62 @@ const Search = {
 
     return this.processResults(osmData.elements || [], ignPlaces, wikiPlaces, lat, lon);
   },
-  // Consulta directa al IGN España (CartoCiudad JSONP) sin límites artificiales dentro del radio
+  // Consulta Oficial WFS al Nomenclátor Geográfico Básico del IGN España (por círculo exacto, sin fronteras provinciales)
   async fetchIgnDirect(lat, lon, radiusKm) {
     const found = [];
     try {
+      const scanKm = Math.min(radiusKm, 60);
+      const dLat = scanKm / 110.574;
+      const dLon = scanKm / (111.320 * Math.cos(lat * Math.PI / 180));
+      const minLat = (lat - dLat).toFixed(5);
+      const maxLat = (lat + dLat).toFixed(5);
+      const minLon = (lon - dLon).toFixed(5);
+      const maxLon = (lon + dLon).toFixed(5);
+
       const p = 'https:/' + '/';
-      const keywords = [
-        'Cortijo', 'Hacienda', 'Ruinas', 'Ermita', 'Castillo',
-        'Monasterio', 'Convento', 'Molino', 'Torre', 'Venta',
-        'Caserío', 'Iglesia', 'Fábrica', 'Bodega', 'Santuario'
+      const ignUrl = `${p}wfs-ngbe.ign` + `.es/ngbe?service=WFS&version=2.0.0&request=GetFeature&typeNames=ngbe:EntidadGeografica&outputFormat=application/json&srsName=EPSG:4326&bbox=${minLat},${minLon},${maxLat},${maxLon},EPSG:4326&count=500`;
+      const proxyUrl = `${p}api.allorigins` + `.win/raw?url=${encodeURIComponent(ignUrl)}`;
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8500);
+      const res = await fetch(proxyUrl, { signal: controller.signal });
+      clearTimeout(timer);
+
+      if (!res.ok) return [];
+      const data = await res.json();
+      const features = Array.isArray(data.features) ? data.features : [];
+
+      const relevant = [
+        'cortijo', 'hacienda', 'ruina', 'ermita', 'castillo', 'alcázar',
+        'monasterio', 'convento', 'frailes', 'monjes', 'molino', 'torre',
+        'atalaya', 'venta', 'caserío', 'fábrica', 'bodega', 'santuario',
+        'iglesia', 'acueducto', 'puente', 'estación', 'mina', 'cantera',
+        'silo', 'alhonoz', 'guirris', 'güirris', 'palma'
       ];
 
-      const queries = keywords.map(kw => {
-        return new Promise((resolve) => {
-          const cb = 'ignDir_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
-          const s = document.createElement('script');
-          const t = setTimeout(() => { delete window[cb]; s.remove(); resolve([]); }, 6000);
-          window[cb] = (data) => {
-            clearTimeout(t);
-            delete window[cb];
-            s.remove();
-            resolve(Array.isArray(data) ? data : []);
-          };
-          s.src = `${p}www.cartociudad` + `.es/geocoder/api/geocoder/candidatesJsonp?q=${encodeURIComponent(kw)}&lat=${lat}&lon=${lon}&limit=100&callback=${cb}`;
-          s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve([]); };
-          document.head.appendChild(s);
-        });
-      });
+      features.forEach(f => {
+        const props = f.properties || {};
+        const title = props.identificador_geografico || props.nombre || props.name || '';
+        if (!title || title.length < 3) return;
 
-      const batches = await Promise.all(queries);
-      batches.flat().forEach(item => {
-        if (!item || !item.lat || !item.lng) return;
-        const iLat = parseFloat(item.lat);
-        const iLon = parseFloat(item.lng);
+        const low = title.toLowerCase();
+        if (!relevant.some(w => low.includes(w))) return;
+
+        const geom = f.geometry || {};
+        let coords = null;
+        if (geom.type === 'Point') coords = geom.coordinates;
+        else if (geom.type === 'MultiPoint' && geom.coordinates[0]) coords = geom.coordinates[0];
+        else if (geom.type === 'Polygon' && geom.coordinates[0] && geom.coordinates[0][0]) coords = geom.coordinates[0][0];
+
+        if (!coords || coords.length < 2) return;
+        const iLon = parseFloat(coords[0]);
+        const iLat = parseFloat(coords[1]);
         const dist = this.calcDistanceKm(lat, lon, iLat, iLon);
+
         if (dist <= radiusKm) {
           found.push({
-            title: item.address || item.name || '',
-            muni: [item.muni, item.province].filter(Boolean).join(', '),
+            title,
+            muni: props.municipio || props.provincia || 'Nomenclátor IGN España',
             lat: iLat,
             lon: iLon,
             distance: dist
@@ -89,7 +107,7 @@ const Search = {
         }
       });
     } catch (e) {
-      console.warn('IGN error:', e);
+      console.warn('WFS IGN NGBE:', e);
     }
     return found;
   },
