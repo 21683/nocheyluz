@@ -49,41 +49,54 @@ const Search = {
 
     return this.processResults(osmData.elements || [], ngbeFeatures, wikiPlaces, wdPlaces, lat, lon);
   },
-  // Consulta WFS Oficial al Nomenclátor Geográfico Básico de España (IGN)
+  // Consulta Oficial JSONP del IGN España (CartoCiudad - cero bloqueos CORS en navegador y móvil)
   async fetchIgnNgbeWfs(lat, lon, radiusKm) {
+    const found = [];
     try {
-      const dLat = radiusKm / 110.574;
-      const dLon = radiusKm / (111.320 * Math.cos(lat * Math.PI / 180));
-      const minLat = (lat - dLat).toFixed(5);
-      const maxLat = (lat + dLat).toFixed(5);
-      const minLon = (lon - dLon).toFixed(5);
-      const maxLon = (lon + dLon).toFixed(5);
-
       const p = 'https:/' + '/';
-      const wfsBase = `${p}wfs-ngbe.ign` + `.es/ngbe`;
-      const params = new URLSearchParams({
-        service: 'WFS',
-        version: '2.0.0',
-        request: 'GetFeature',
-        typeNames: 'ngbe:EntidadGeografica',
-        outputFormat: 'application/json',
-        srsName: 'EPSG:4326',
-        bbox: `${minLat},${minLon},${maxLat},${maxLon},EPSG:4326`,
-        count: '400'
+      // 1. Averiguar municipio/provincia del pin con reverseGeocode JSONP
+      const muni = await new Promise((resolve) => {
+        const cb = 'ignRev_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const s = document.createElement('script');
+        const t = setTimeout(() => { delete window[cb]; s.remove(); resolve(''); }, 4000);
+        window[cb] = (d) => { clearTimeout(t); delete window[cb]; s.remove(); resolve((d && (d.muni || d.province)) || ''); };
+        s.src = `${p}www.cartociudad` + `.es/geocoder/api/geocoder/reverseGeocodeJsonp?lon=${lon}&lat=${lat}&callback=${cb}`;
+        s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve(''); };
+        document.head.appendChild(s);
       });
 
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
-      const res = await fetch(`${wfsBase}?${params.toString()}`, { signal: controller.signal });
-      clearTimeout(timer);
+      const keywords = ['Cortijo', 'Hacienda', 'Ruinas', 'Ermita', 'Castillo', 'Monasterio', 'Molino', 'Torre'];
+      const queries = keywords.map(kw => {
+        const q = muni ? `${kw} ${muni}` : kw;
+        return new Promise((resolve) => {
+          const cb = 'ignQ_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
+          const s = document.createElement('script');
+          const t = setTimeout(() => { delete window[cb]; s.remove(); resolve([]); }, 5000);
+          window[cb] = (data) => { clearTimeout(t); delete window[cb]; s.remove(); resolve(Array.isArray(data) ? data : []); };
+          s.src = `${p}www.cartociudad` + `.es/geocoder/api/geocoder/candidatesJsonp?q=${encodeURIComponent(q)}&lat=${lat}&lon=${lon}&limit=15&callback=${cb}`;
+          s.onerror = () => { clearTimeout(t); delete window[cb]; s.remove(); resolve([]); };
+          document.head.appendChild(s);
+        });
+      });
 
-      if (!res.ok) return [];
-      const data = await res.json();
-      return Array.isArray(data.features) ? data.features : [];
+      const batches = await Promise.all(queries);
+      batches.flat().forEach(item => {
+        if (!item || !item.lat || !item.lng) return;
+        const dist = this.calcDistanceKm(lat, lon, parseFloat(item.lat), parseFloat(item.lng));
+        if (dist <= radiusKm) {
+          found.push({
+            properties: {
+              nombre: item.address || item.name || '',
+              municipio: [item.muni, item.province].filter(Boolean).join(', ')
+            },
+            geometry: { type: 'Point', coordinates: [parseFloat(item.lng), parseFloat(item.lat)] }
+          });
+        }
+      });
     } catch (e) {
-      console.warn('WFS NGBE IGN no disponible:', e);
-      return [];
+      console.warn('IGN JSONP:', e);
     }
+    return found;
   },
 
   async fetchWikiGeo(lat, lon, radiusMeters) {
@@ -137,10 +150,9 @@ const Search = {
   extractGeoCoords(geom) {
     if (!geom || !geom.coordinates) return null;
     if (geom.type === 'Point') return { lon: geom.coordinates[0], lat: geom.coordinates[1] };
-    if (geom.type === 'MultiPoint' && geom.coordinates[0]) return { lon: geom.coordinates[0][0], lat: geom.coordinates[0][1] };
-    if (geom.type === 'Polygon' && geom.coordinates[0] && geom.coordinates[0][0]) return { lon: geom.coordinates[0][0][0], lat: geom.coordinates[0][0][1] };
     return null;
   },
+
   processResults(osmElements, ngbeFeatures, wikiPlaces, wdPlaces, originLat, originLon) {
     const candidates = [];
     const targetKeywords = [
