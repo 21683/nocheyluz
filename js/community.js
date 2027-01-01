@@ -211,7 +211,7 @@ const Community = {
           category: 'community',
           subCategory: catType,
           label: '⭐ Comunidad • ' + catType,
-          locality: 'Aportado por comunidad NocheYLuz',
+          locality: (typeof Auth !== 'undefined' && Auth.user) ? `Aportado por ${Auth.user.email}` : 'Comunidad NocheYLuz',
           elevation: 'Ver relieve en mapa',
           access: accessFull,
           description: notes || 'Punto verificado por la comunidad NocheYLuz.',

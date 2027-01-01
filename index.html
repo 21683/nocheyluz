@@ -20,18 +20,77 @@
   <link rel="stylesheet" href="css/map.css">
   <link rel="stylesheet" href="css/panels.css">
   <link rel="stylesheet" href="css/splash.css">
+  <link rel="stylesheet" href="css/auth.css">
 </head>
 <body>
+
   <!-- ANIMACIÓN DE ENTRADA LIGHTPAINTING -->
   <div id="splash-screen" class="splash-screen" title="Toca para entrar">
     <div class="splash-bg"></div>
     <div class="splash-center">
       <div class="splash-noche">NOCHE</div>
-      <div class="splash-yluz-wrap">
-        <span class="splash-yluz">Y LUZ</span>
+      <div class="fire-pen-box">
+        <svg class="fire-svg" viewBox="0 0 360 110">
+          <defs>
+            <filter id="fire-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="4" result="blur1" />
+              <feGaussianBlur stdDeviation="10" result="blur2" />
+              <feMerge>
+                <feMergeNode in="blur2" />
+                <feMergeNode in="blur1" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+          </defs>
+          <!-- Trazo manuscrito fluido de "y luz" -->
+          <path id="yluz-path" class="fire-stroke" filter="url(#fire-glow)"
+            d="M 45,42 C 50,65 62,65 68,42 L 60,88 C 56,102 42,102 46,86 C 52,72 85,58 115,48
+               C 135,40 148,15 142,15 C 134,15 128,68 144,68 C 158,68 166,44 166,44
+               C 164,68 182,68 190,44 C 188,68 202,68 214,54
+               C 228,44 252,44 252,44 L 222,68 C 222,68 258,68 285,66" />
+          <!-- Punta incandescente con chispas -->
+          <g id="fire-tip" class="fire-tip">
+            <circle r="7" fill="#ffedd5" filter="url(#fire-glow)" />
+            <circle r="3.5" fill="#ffffff" />
+            <circle cx="-6" cy="-5" r="1.8" fill="#fbbf24" class="spark s1" />
+            <circle cx="-8" cy="6" r="1.5" fill="#f97316" class="spark s2" />
+            <circle cx="4" cy="-7" r="1.6" fill="#fde047" class="spark s3" />
+          </g>
+        </svg>
       </div>
     </div>
     <div class="splash-author">@joseramonreyesjurado</div>
+  </div>
+
+  <!-- PANTALLA DE ACCESO Y VERIFICACIÓN POR CORREO -->
+  <div id="auth-screen" class="auth-overlay hidden">
+    <div class="auth-card">
+      <div class="auth-title">NOCHE Y LUZ</div>
+      <div class="auth-sub">Comunidad de Fotografía Nocturna</div>
+
+      <div id="auth-form-box">
+        <div class="auth-tabs">
+          <button type="button" id="tab-auth-login" class="auth-tab active">Iniciar Sesión</button>
+          <button type="button" id="tab-auth-register" class="auth-tab">Crear Cuenta</button>
+        </div>
+
+        <form id="auth-form">
+          <input type="email" id="auth-email" class="auth-input" placeholder="Tu correo electrónico" required>
+          <input type="password" id="auth-pass" class="auth-input" placeholder="Contraseña (mín. 6 caracteres)" required>
+          <button type="submit" id="btn-auth-submit" class="btn-primary" style="width:100%;">Entrar en NocheYLuz</button>
+        </form>
+        <div id="auth-msg" class="auth-msg"></div>
+      </div>
+
+      <div id="auth-verify-box" class="auth-verify-box hidden">
+        <p>📩 Hemos enviado un enlace de verificación a:<br><strong id="verify-email-label" style="color:var(--accent);"></strong></p>
+        <p style="font-size:0.82rem; color:var(--text-muted);">Abre tu correo (revisa Spam si no lo ves), pulsa el enlace de verificación y luego toca el botón de abajo:</p>
+        <button type="button" id="btn-check-verified" class="btn-primary" style="width:100%; margin-bottom:10px;">✅ Ya he verificado mi correo</button>
+        <button type="button" id="btn-resend-verify" class="btn-secondary" style="width:100%; margin-bottom:8px;">🔄 Reenviar correo</button>
+        <button type="button" id="btn-auth-logout-verify" style="background:none; border:none; color:var(--text-muted); font-size:0.8rem; cursor:pointer; text-decoration:underline;">Usar otro correo</button>
+        <div id="verify-msg" class="auth-msg"></div>
+      </div>
+    </div>
   </div>
 
   <!-- PANTALLA 1: MAPA 3D PRINCIPAL -->
@@ -244,7 +303,14 @@
         UI.init();
         SOS.init();
         Community.init();
+        await loadScript('js/filters.js');
+        await loadScript('js/favorites.js');
+        await loadScript('js/auth.js');
+        UI.init();
+        SOS.init();
+        Community.init();
         Filters.init();
+        Auth.init();
       } catch (e) {
         document.getElementById('status-msg').textContent = 'Error cargando motor: ' + e.message;
       }
