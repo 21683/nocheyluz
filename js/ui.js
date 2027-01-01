@@ -430,3 +430,43 @@ const UI = {
     target.classList.add('active');
   }
 };
+// Botón rápido para limpiar resultados, pines y círculo del mapa
+document.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    const btnSearch = document.getElementById('btn-search');
+    const btnClear = document.getElementById('btn-clear-search');
+    if (btnSearch && btnClear) {
+      btnSearch.addEventListener('click', () => {
+        btnClear.classList.remove('hidden');
+      });
+      btnClear.addEventListener('click', () => {
+        if (typeof UI !== 'undefined') {
+          UI.allHitos = [];
+          UI.rawHitos = [];
+        }
+        if (typeof MapController !== 'undefined') {
+          if (Array.isArray(MapController.hitoMarkers)) {
+            MapController.hitoMarkers.forEach(m => m.remove());
+            MapController.hitoMarkers = [];
+          }
+          if (MapController.pinMarker) {
+            MapController.pinMarker.remove();
+            MapController.pinMarker = null;
+          }
+          MapController.currentPin = null;
+          if (MapController.map && MapController.map.getSource('search-radius')) {
+            MapController.map.getSource('search-radius').setData({ type: 'FeatureCollection', features: [] });
+          }
+          if (MapController.map && MapController.map.getSource('astro-rays')) {
+            MapController.map.getSource('astro-rays').setData({ type: 'FeatureCollection', features: [] });
+          }
+        }
+        document.getElementById('btn-results')?.classList.add('hidden');
+        btnClear.classList.add('hidden');
+        const status = document.getElementById('status-msg');
+        if (status) status.textContent = 'Mapa limpio. Toca el mapa para poner un nuevo pin.';
+      });
+    }
+  }, 1200);
+});
+
