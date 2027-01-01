@@ -1,5 +1,29 @@
 const Filters = {
-  STORAGE_KEY: 'nocheyluz_criteria_v6',
+  STORAGE_KEY: 'nocheyluz_criteria_v7',
+
+  // Diccionario: término visible en español -> palabras y etiquetas internas del mapa (OSM / IGN)
+  synonyms: {
+    'acueducto': ['acueducto', 'aqueduct'],
+    'alcázar': ['alcázar', 'alcazar', 'castle', 'fort'],
+    'castillo': ['castillo', 'alcázar', 'castle', 'fort'],
+    'comunidad': ['community'],
+    'convento': ['convento', 'monasterio', 'monastery', 'frailes', 'monjes'],
+    'cortijo': ['cortijo', 'hacienda', 'caserío', 'manor', 'farmyard'],
+    'ermita': ['ermita', 'santuario', 'chapel'],
+    'estación': ['estación', 'estacion', 'station', 'railway'],
+    'fábrica': ['fábrica', 'fabrica', 'industrial', 'warehouse'],
+    'fortaleza': ['fortaleza', 'fort', 'castle'],
+    'hacienda': ['hacienda', 'cortijo', 'manor'],
+    'iglesia': ['iglesia', 'church', 'chapel', 'place_of_worship'],
+    'molino': ['molino', 'windmill', 'watermill'],
+    'monasterio': ['monasterio', 'convento', 'monastery', 'frailes', 'monjes'],
+    'monumento': ['monumento', 'monument', 'historic'],
+    'puente': ['puente', 'bridge'],
+    'ruinas': ['ruina', 'ruins', 'abandonad', 'abandoned', 'disused'],
+    'santuario': ['santuario', 'ermita', 'chapel'],
+    'torre': ['torre', 'atalaya', 'tower'],
+    'vehículo': ['vehículo', 'vehiculo', 'vehicle', 'wreck', 'pecio', 'locomotive', 'aircraft', 'scrapyard']
+  },
 
   defaultCriteria: [
     'Acueducto', 'Alcázar', 'Alameda', 'Arroyo', 'Autovía', 'Avenida',
@@ -116,15 +140,18 @@ const Filters = {
     if (active.length === 0) return hitos;
 
     return hitos.filter(hito => {
-      const realName = (hito.name || '').toLowerCase();
-      const labelText = (hito.label || '').toLowerCase();
+      const haystack = [
+        hito.name || '',
+        hito.label || '',
+        hito.subType || '',
+        hito.category || '',
+        hito.description || ''
+      ].join(' ').toLowerCase();
 
       return active.some(word => {
         if (word === 'comunidad') return hito.category === 'community';
-        if (word === 'castillo') {
-          return realName.includes('castillo') || realName.includes('alcázar') || hito.subType === 'castle';
-        }
-        return realName.includes(word) || labelText.includes(word);
+        const termsToMatch = this.synonyms[word] || [word];
+        return termsToMatch.some(t => haystack.includes(t));
       });
     });
   }
