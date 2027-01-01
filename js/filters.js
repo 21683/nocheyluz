@@ -135,23 +135,22 @@ const Filters = {
     });
   },
 
-  filterList(hitos) {
+    filterList(hitos) {
     const active = this.state.filter(i => i.checked).map(i => i.term.toLowerCase());
     if (active.length === 0) return hitos;
 
     return hitos.filter(hito => {
-      const haystack = [
-        hito.name || '',
-        hito.label || '',
-        hito.subType || '',
-        hito.category || '',
-        hito.description || ''
-      ].join(' ').toLowerCase();
+      const realName = (hito.name || '').toLowerCase();
 
       return active.some(word => {
         if (word === 'comunidad') return hito.category === 'community';
-        const termsToMatch = this.synonyms[word] || [word];
-        return termsToMatch.some(t => haystack.includes(t));
+        if (word === 'ruinas') {
+          return realName.includes('ruina') || realName.includes('abandonad') || hito.subType === 'ruins';
+        }
+        if (word === 'vehículo') {
+          return hito.subType === 'vehicle' || realName.includes('vehículo') || realName.includes('pecio') || realName.includes('avión') || realName.includes('locomotora');
+        }
+        return realName.includes(word);
       });
     });
   }

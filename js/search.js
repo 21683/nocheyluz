@@ -14,6 +14,8 @@ const Search = {
         nwr["abandoned:building"]["abandoned:building"!~"house|residential"](around:${radiusMeters},${lat},${lon});
         nwr["disused:amenity"](around:${radiusMeters},${lat},${lon});
         nwr["building"~"ruins|monastery|chapel|castle|bunker"](around:${radiusMeters},${lat},${lon});
+        nwr["building"]["name"~"Cortijo|Hacienda|Caserío|Molino|Venta|Monasterio|Convento|Ermita|Ruina|Fábrica|Bodega|Torre|Alcázar|Castillo",i](around:${radiusMeters},${lat},${lon});
+        nwr["landuse"="farmyard"]["name"~"Cortijo|Hacienda|Caserío|Molino|Venta",i](around:${radiusMeters},${lat},${lon});
         nwr["landuse"="religious"](around:${radiusMeters},${lat},${lon});
         nwr["historic"~"ruins|castle|monastery|church|chapel|fort|manor|aqueduct|bridge|wreck|aircraft|locomotive|bunker|pillbox|mine|industrial"](around:${radiusMeters},${lat},${lon});
         nwr["historic"~"building|yes"]["name"](around:${radiusMeters},${lat},${lon});
