@@ -1,24 +1,14 @@
 const Filters = {
-  STORAGE_KEY: 'nocheyluz_custom_filters_v3',
+  STORAGE_KEY: 'nocheyluz_criteria_v4',
 
-  defaultExclude: [
-    'Camino', 'Calle', 'Vereda', 'Urbanización', 'Bezana', 'Haza',
-    'Sierra', 'Arroyo', 'Polígono', 'Avenida', 'Plaza', 'Barriada',
-    'Parcela', 'Carretera', 'Sendero', 'Cañada', 'Colada',
-    'Salón', 'Telégrafo', 'Cerro', 'Alameda', 'Torrecilla',
-    'Torrelaguna', 'Restaurante', 'Hotel', 'FFCC', 'Ferrocarril', 'Autovía','Estación de servicio', 'Gasolinera'
+  defaultCriteria: [
+    'Acueducto', 'Alcázar', 'Bodega', 'Castillo', 'Comunidad',
+    'Convento', 'Cortijo', 'Ermita', 'Estación', 'Fábrica',
+    'Fortaleza', 'Hacienda', 'Iglesia', 'Molino', 'Monasterio',
+    'Monumento', 'Puente', 'Ruinas', 'Santuario', 'Torre'
   ],
 
-  defaultInclude: [
-    'Castillo', 'Iglesia', 'Ermita', 'Cortijo', 'Hacienda', 'Ruinas',
-    'Monasterio', 'Convento', 'Estación', 'Vehículo',
-    'Fábrica', 'Molino', 'Puente', 'Acueducto'
-  ],
-
-  state: {
-    exclude: [],
-    include: []
-  },
+  state: [],
 
   init() {
     this.loadState();
@@ -29,14 +19,16 @@ const Filters = {
   loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(this.STORAGE_KEY));
-      if (saved && saved.exclude && saved.include) {
-        this.state = saved;
+      if (Array.isArray(saved) && saved.length > 0) {
+        // Asegurar orden alfabético en español y desmarcar al iniciar si se desea
+        this.state = saved.sort((a, b) => a.term.localeCompare(b.term, 'es'));
         return;
       }
     } catch (e) {}
 
-    this.state.exclude = this.defaultExclude.map(t => ({ term: t, checked: true }));
-    this.state.include = this.defaultInclude.map(t => ({ term: t, checked: false }));
+    this.state = [...this.defaultCriteria]
+      .sort((a, b) => a.localeCompare(b, 'es'))
+      .map(t => ({ term: t, checked: false }));
     this.saveState();
   },
 
@@ -48,61 +40,66 @@ const Filters = {
     const btnOpen = document.getElementById('btn-open-filters');
     const btnClose = document.getElementById('btn-close-filters');
     const btnApply = document.getElementById('btn-apply-filters');
-    const btnAddEx = document.getElementById('btn-add-exclude');
-    const btnAddIn = document.getElementById('btn-add-include');
+    const btnAdd = document.getElementById('btn-add-criterion');
+    const btnClear = document.getElementById('btn-clear-criteria');
 
     if (btnOpen) btnOpen.addEventListener('click', () => UI.showScreen('screen-filters'));
     if (btnClose) btnClose.addEventListener('click', () => UI.showScreen('screen-map'));
     if (btnApply) {
       btnApply.addEventListener('click', () => {
         UI.showScreen('screen-map');
-        if (UI.rawHitos && UI.rawHitos.length > 0) UI.applyLiveFilters();
+        if (UI.rawHitos && UI.rawHitos.length > 0 && typeof UI.applyLiveFilters === 'function') {
+          UI.applyLiveFilters();
+        }
       });
     }
 
-    if (btnAddEx) btnAddEx.addEventListener('click', () => this.promptNewTerm('exclude'));
-    if (btnAddIn) btnAddIn.addEventListener('click', () => this.promptNewTerm('include'));
-  },
+    if (btnAdd) {
+      btnAdd.addEventListener('click', () => {
+        const word = prompt('Escribe el nuevo criterio de búsqueda:');
+        if (!word || word.trim().length < 2) return;
+        const clean = word.trim();
+        if (!this.state.some(item => item.term.toLowerCase() === clean.toLowerCase())) {
+          this.state.push({ term: clean, checked: true });
+          this.state.sort((a, b) => a.term.localeCompare(b.term, 'es'));
+          this.saveState();
+          this.render();
+        }
+      });
+    }
 
-  promptNewTerm(type) {
-    const label = type === 'exclude' ? 'EXCLUIR (que no salga)' : 'INCLUIR (que sí salga)';
-    const word = prompt(`Escribe el término nuevo para ${label}:`);
-    if (!word || word.trim().length < 2) return;
-
-    const clean = word.trim();
-    const list = this.state[type];
-    if (!list.some(item => item.term.toLowerCase() === clean.toLowerCase())) {
-      list.push({ term: clean, checked: true });
-      this.saveState();
-      this.render();
+    if (btnClear) {
+      btnClear.addEventListener('click', () => {
+        this.state.forEach(item => { item.checked = false; });
+        this.saveState();
+        this.render();
+      });
     }
   },
 
   render() {
-    this.renderGroup('exclude-chips-box', 'exclude');
-    this.renderGroup('include-chips-box', 'include');
-  },
-
-  renderGroup(containerId, type) {
-    const box = document.getElementById(containerId);
+    const box = document.getElementById('criteria-list-box');
     if (!box) return;
     box.innerHTML = '';
 
-    this.state[type].forEach((item, idx) => {
+    this.state.forEach((item, idx) => {
       const label = document.createElement('label');
       label.className = 'filter-check-item' + (item.checked ? ' checked' : '');
+      label.style.cssText = 'display:flex; align-items:center; gap:12px; width:100%; padding:12px 14px; margin-bottom:6px; border-radius:10px; box-sizing:border-box; font-size:0.95rem;';
 
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = item.checked;
+      cb.style.cssText = 'width:19px; height:19px; accent-color:#f59e0b; flex:0 0 auto;';
       cb.addEventListener('change', () => {
-        this.state[type][idx].checked = cb.checked;
+        this.state[idx].checked = cb.checked;
         label.classList.toggle('checked', cb.checked);
         this.saveState();
       });
 
       const span = document.createElement('span');
       span.textContent = item.term;
+      span.style.fontWeight = '600';
 
       label.appendChild(cb);
       label.appendChild(span);
@@ -111,29 +108,20 @@ const Filters = {
   },
 
   filterList(hitos) {
-    const activeExcludes = this.state.exclude.filter(i => i.checked).map(i => i.term.toLowerCase());
-    const activeIncludes = this.state.include.filter(i => i.checked).map(i => i.term.toLowerCase());
+    const active = this.state.filter(i => i.checked).map(i => i.term.toLowerCase());
+    if (active.length === 0) return hitos;
 
     return hitos.filter(hito => {
-      if (hito.category === 'community') return true;
+      const realName = (hito.name || '').toLowerCase();
+      const labelText = (hito.label || '').toLowerCase();
 
-      const realName = hito.name.toLowerCase();
-
-      if (activeExcludes.some(word => realName.includes(word))) {
-        return false;
-      }
-
-      if (activeIncludes.length > 0) {
-        return activeIncludes.some(word => {
-          // Si marca 'Castillo', incluir también alcázares y fortalezas reales (subType === 'castle')
-          if (word === 'castillo') {
-            return realName.includes('castillo') || realName.includes('alcázar') || hito.subType === 'castle';
-          }
-          return realName.includes(word);
-        });
-      }
-
-      return true;
+      return active.some(word => {
+        if (word === 'comunidad') return hito.category === 'community';
+        if (word === 'castillo') {
+          return realName.includes('castillo') || realName.includes('alcázar') || hito.subType === 'castle';
+        }
+        return realName.includes(word) || labelText.includes(word);
+      });
     });
   }
 };

@@ -65,21 +65,20 @@
   <main id="screen-map" class="screen active">
     <div id="map"></div>
 
-      <header class="top-bar">
+      <header class="top-bar" style="padding:10px 10px 20px;">
       <div style="display:flex; align-items:center; gap:6px;">
-        <div class="brand">🌙 Noche<span>YLuz</span></div>
-        <button id="btn-open-add" class="sos-trigger-btn" style="background:rgba(15,23,42,0.92); color:#fbbf24; border-color:#f59e0b;" title="Aportar Hito">+ Hito</button>
-        <button id="btn-open-sos" class="sos-trigger-btn" title="Emergencia GPS">SOS</button>
+        <div class="brand" style="font-size:1.05rem;">🌙 Noche<span>YLuz</span></div>
+        <button id="btn-open-add" class="sos-trigger-btn" style="background:rgba(15,23,42,0.92); color:#fbbf24; border-color:#f59e0b; padding:7px 10px; font-size:0.84rem;" title="Aportar Hito">+ Hito</button>
+        <button id="btn-open-sos" class="sos-trigger-btn" style="padding:7px 10px; font-size:0.84rem;" title="Emergencia GPS">SOS</button>
       </div>
-      <div class="top-actions">
-        <button id="btn-toggle-place" class="icon-btn" title="Ir a un pueblo o lugar">🔎</button>
-        <button id="btn-gps" class="icon-btn" title="Mi ubicación">📍</button>
-        <button id="btn-3d" class="icon-btn active" title="Alternar 2D/3D">3D</button>
-        <button id="btn-sat" class="icon-btn" title="Cambiar Vista Mapa / IGN / Satélite">🛰️</button>
+      <div class="top-actions" style="gap:8px;">
+        <button id="btn-toggle-place" class="icon-btn" style="width:44px; height:44px; font-size:1.15rem;" title="Ir a un pueblo o lugar">🔎</button>
+        <button id="btn-gps" class="icon-btn" style="width:44px; height:44px; font-size:1.15rem;" title="Mi ubicación">📍</button>
+        <button id="btn-3d" class="icon-btn active" style="width:44px; height:44px; font-size:0.95rem; font-weight:800;" title="Alternar 2D/3D">3D</button>
       </div>
     </header>
 
-    <div id="place-search-box" class="place-search-box hidden">
+    <div id="place-search-box" class="place-search-box hidden" style="top:66px;">
       <div class="place-input-row">
         <input type="text" id="place-input" placeholder="Ej: Carmona, Alhonoz, Ronda...">
         <button id="btn-go-place" class="btn-primary" style="flex:0 0 auto; padding:10px 14px;">Ir</button>
@@ -87,10 +86,13 @@
       <div id="place-suggestions" class="place-suggestions"></div>
     </div>
 
+    <!-- Botón de Capas de Mapa abajo a la derecha -->
+    <button id="btn-sat" class="icon-btn" style="position:absolute; right:14px; bottom:182px; z-index:12; width:48px; height:48px; font-size:1.3rem; box-shadow:0 6px 18px rgba(0,0,0,0.75); border:1px solid var(--accent);" title="Cambiar Vista Mapa / IGN / Satélite">🛰️</button>
+
     <section class="search-dock">
       <div class="radius-control">
         <label for="radius-slider">Radio: <strong id="radius-value">15</strong> km</label>
-        <input type="range" id="radius-slider" min="1" max="100" value="15">
+        <input type="range" id="radius-slider" min="1" max="250" value="15">
       </div>
            <div class="dock-buttons">
         <button id="btn-open-filters" class="icon-btn" style="width:44px; height:44px; flex:0 0 auto;" title="Filtros Excluir / Incluir">⚙️</button>
@@ -184,32 +186,25 @@
       <button type="submit" class="btn-primary" style="margin-bottom:24px;">💾 Guardar Hito en el Mapa</button>
     </form>
   </section>
-  <!-- PANTALLA 6: FILTROS EXCLUIR / INCLUIR -->
+
+  <!-- PANTALLA 6: CRITERIOS DE BÚSQUEDA -->
   <section id="screen-filters" class="screen hidden">
     <header class="panel-header">
       <button id="btn-close-filters" class="btn-back">← Mapa</button>
-      <h2>Filtros de Búsqueda</h2>
-      <button id="btn-apply-filters" class="btn-back-alt" style="background:var(--accent); color:#000; font-weight:800;">Aplicar</button>
+      <h2>Criterios</h2>
+      <button id="btn-apply-filters" class="btn-primary" style="flex:0 0 auto; padding:8px 14px; font-size:0.85rem;">Aplicar</button>
     </header>
 
-    <div class="detail-container">
-      <div class="info-box">
-        <div class="filter-group-header">
-          <h4 style="margin:0;">🚫 Excluir (Quitar ruido)</h4>
-          <button type="button" id="btn-add-exclude" class="btn-add-term">+ Otros</button>
-        </div>
-        <p class="hito-meta" style="margin-bottom:10px;">Los términos marcados NO saldrán en los resultados.</p>
-        <div id="exclude-chips-box" class="chips-grid"></div>
+    <div class="detail-container" style="padding-top:12px;">
+      <h3 style="margin:0 0 6px; font-size:1rem; color:var(--accent);">Seleccione los criterios de búsqueda</h3>
+      <p class="hito-meta" style="margin-bottom:12px;">Todas desmarcadas muestra todos los hitos. Marca una o varias para filtrar solo por ellas.</p>
+
+      <div style="display:flex; gap:8px; margin-bottom:14px;">
+        <button type="button" id="btn-add-criterion" class="btn-secondary" style="flex:1; padding:9px; font-size:0.84rem;">+ Añadir criterio</button>
+        <button type="button" id="btn-clear-criteria" class="btn-secondary" style="flex:1; padding:9px; font-size:0.84rem;">Limpiar selección</button>
       </div>
 
-      <div class="info-box">
-        <div class="filter-group-header">
-          <h4 style="margin:0;">✅ Incluir (Solo lo marcado)</h4>
-          <button type="button" id="btn-add-include" class="btn-add-term">+ Otros</button>
-        </div>
-        <p class="hito-meta" style="margin-bottom:10px;">Si desmarcas todos, muestra todo lo bueno. Si marcas alguno, filtra solo por esos.</p>
-        <div id="include-chips-box" class="chips-grid"></div>
-      </div>
+      <div id="criteria-list-box" style="display:flex; flex-direction:column;"></div>
     </div>
   </section>
 

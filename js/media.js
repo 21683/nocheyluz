@@ -23,9 +23,9 @@ const Media = {
     const p = 'https:/' + '/';
 
     try {
-      // 1. Buscar imágenes cercanas en Wikipedia en español (radio 600m)
+      // 1. Buscar imagen principal del artículo exacto en Wikipedia (radio 350m)
       const wikiApi = p + 'es.wiki' + 'pedia.org/w/api.php';
-      const geoUrl = `${wikiApi}?action=query&generator=geosearch&ggscoord=${lat}|${lon}&ggsradius=600&ggslimit=5&prop=pageimages&piprop=thumbnail&pithumbsize=1000&format=json&origin=*`;
+      const geoUrl = `${wikiApi}?action=query&generator=geosearch&ggscoord=${lat}|${lon}&ggsradius=350&ggslimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=1000&format=json&origin=*`;
       const res = await fetch(geoUrl);
       const data = await res.json();
 
@@ -38,19 +38,18 @@ const Media = {
         });
       }
 
-      // 2. Buscar fotos por nombre en Wikimedia Commons
-      if (name && !name.includes('Sin nombre') && !name.includes('abandonada')) {
-        const cleanName = name.replace('⭐ ', '');
-        const commonsApi = p + 'commons.wiki' + 'media.org/w/api.php';
-        const searchUrl = `${commonsApi}?action=query&generator=search&gsrsearch=${encodeURIComponent(cleanName)}&gsrnamespace=6&gsrlimit=6&prop=imageinfo&iiprop=url&iiurlwidth=1000&format=json&origin=*`;
+      // 2. Si no hubo por GPS, buscar 1 foto principal por nombre exacto en Wikipedia
+      if (photos.length === 0 && name && !name.includes('Sin nombre') && !name.includes('abandonada')) {
+        const cleanName = name.replace('⭐ ', '').trim();
+        const searchUrl = `${wikiApi}?action=query&generator=search&gsrsearch=${encodeURIComponent(cleanName)}&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=1000&format=json&origin=*`;
         const res2 = await fetch(searchUrl);
         const data2 = await res2.json();
 
         if (data2.query && data2.query.pages) {
           Object.values(data2.query.pages).forEach(pg => {
-            const url = pg.imageinfo && pg.imageinfo[0] && pg.imageinfo[0].thumburl;
-            if (url && !blacklist.includes(url) && !url.endsWith('.svg') && !url.endsWith('.pdf') && !photos.includes(url)) {
-              photos.push(url);
+            const src = pg.thumbnail && pg.thumbnail.source;
+            if (src && !blacklist.includes(src) && !photos.includes(src)) {
+              photos.push(src);
             }
           });
         }
@@ -59,7 +58,7 @@ const Media = {
       console.warn('Error buscando fotos:', e);
     }
 
-    return photos.slice(0, 6);
+    return photos.slice(0, 1);
   },
 
   getNavigationUrl(lat, lon) {
